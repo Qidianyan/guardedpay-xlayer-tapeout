@@ -1,0 +1,31 @@
+{
+  "name": "guardedpay-xlayer-tapeout",
+  "version": "1.0.0",
+  "description": "GuardedPay TapeOut: X Layer x402 Micropayment Escrow x Gate-Level Circuit Fuse x Proof-of-Data (PoD) Auto-Settlement",
+  "main": "scripts/compile_contracts.mjs",
+  "scripts": {
+    "compile": "node scripts/compile_contracts.mjs",
+    "test": "node --test tests/evm_contracts.test.mjs",
+    "deploy:mainnet": "node scripts/deploy_xlayer.mjs mainnet",
+    "deploy:testnet": "node scripts/deploy_xlayer.mjs testnet"
+  },
+  "keywords": [
+    "xlayer",
+    "tapeout",
+    "x402",
+    "proof-of-data",
+    "deweb"
+  ],
+  "author": "GuardedPay TapeOut Team",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@ethereumjs/common": "^4.4.0",
+    "@ethereumjs/statemanager": "^2.4.0",
+    "@ethereumjs/tx": "^5.4.0",
+    "@ethereumjs/util": "^9.1.0",
+    "@ethereumjs/vm": "^8.1.1",
+    "ethers": "^6.17.0",
+    "solc": "^0.8.28"
+  }
+}

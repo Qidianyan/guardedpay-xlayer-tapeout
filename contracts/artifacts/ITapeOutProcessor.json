@@ -1,0 +1,208 @@
+{
+  "contractName": "ITapeOutProcessor",
+  "sourceName": "ITapeOutProcessor.sol",
+  "abi": [
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "bytes32",
+          "name": "circuitId",
+          "type": "bytes32"
+        },
+        {
+          "indexed": true,
+          "internalType": "uint256",
+          "name": "tokenId",
+          "type": "uint256"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "owner",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "address",
+          "name": "escrowOperator",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint16",
+          "name": "nandCount",
+          "type": "uint16"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint16",
+          "name": "latchCount",
+          "type": "uint16"
+        }
+      ],
+      "name": "CircuitEtched",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "bytes32",
+          "name": "circuitId",
+          "type": "bytes32"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "owner",
+          "type": "address"
+        }
+      ],
+      "name": "CircuitLatchReset",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "bytes32",
+          "name": "circuitId",
+          "type": "bytes32"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "caller",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "bytes32",
+          "name": "reasonDigest",
+          "type": "bytes32"
+        }
+      ],
+      "name": "CircuitLatchTripped",
+      "type": "event"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "circuitId",
+          "type": "bytes32"
+        }
+      ],
+      "name": "circuitOwner",
+      "outputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "circuitId",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "uint16",
+          "name": "amountUnits",
+          "type": "uint16"
+        },
+        {
+          "internalType": "uint16",
+          "name": "vendorTag",
+          "type": "uint16"
+        },
+        {
+          "internalType": "bool",
+          "name": "mandateValid",
+          "type": "bool"
+        }
+      ],
+      "name": "evaluateCircuit",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "allowOut",
+          "type": "bool"
+        },
+        {
+          "internalType": "bool",
+          "name": "latchOut",
+          "type": "bool"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "stateDigest",
+          "type": "bytes32"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "circuitId",
+          "type": "bytes32"
+        }
+      ],
+      "name": "isLatchTripped",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "",
+          "type": "bool"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "circuitId",
+          "type": "bytes32"
+        }
+      ],
+      "name": "resetCircuitLatch",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "circuitId",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "reasonDigest",
+          "type": "bytes32"
+        }
+      ],
+      "name": "tripCircuitLatch",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    }
+  ],
+  "bytecode": "0x",
+  "deployedBytecode": "0x"
+}

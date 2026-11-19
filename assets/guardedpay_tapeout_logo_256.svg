@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <rect width="256" height="256" rx="44" fill="#141413"/>
+  <rect x="18" y="18" width="220" height="220" rx="32" fill="#1B1A18" stroke="#D97706" stroke-width="4"/>
+  <!-- Silicon Wafer Pins -->
+  <line x1="18" y1="84" x2="58" y2="84" stroke="#D97706" stroke-width="6" stroke-linecap="round"/>
+  <line x1="18" y1="128" x2="58" y2="128" stroke="#D97706" stroke-width="6" stroke-linecap="round"/>
+  <line x1="18" y1="172" x2="58" y2="172" stroke="#DC2626" stroke-width="6" stroke-linecap="round"/>
+  <line x1="198" y1="128" x2="238" y2="128" stroke="#15803D" stroke-width="7" stroke-linecap="round"/>
+  <!-- NAND Shield Gate Body -->
+  <path d="M58 62H124C162 62 186 88 186 128C186 168 162 194 124 194H58V62Z" fill="#23211E" stroke="#F59E0B" stroke-width="6"/>
+  <!-- Inversion Bubble (Conduction Pin) -->
+  <circle cx="198" cy="128" r="11" fill="#15803D" stroke="#FAF8F5" stroke-width="4"/>
+  <!-- Inner Fuse Symbol -->
+  <path d="M84 128H106L116 104L132 152L142 128H160" stroke="#FAF8F5" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
