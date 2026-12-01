@@ -1,23 +1,38 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 pragma solidity ^0.8.24;
 
 import {ITapeOutProcessor} from "./ITapeOutProcessor.sol";
+import {
+    ITapeOutProcessorFactory,
+    ITapeOutSiteRegistry,
+    ITapeOutDeWEBHub
+} from "./ITapeOutEcosystem.sol";
 
 /**
  * @title TapeOutCircuitProcessor
  * @notice Executes packed `TAP-Circuit-v1` gate-level NAND + SR_LATCH netlists on X Layer
- *         and mints ERC-721 Circuit Containers backed by ERC-1155 Transistor BOM counts.
+ *         with owner+salt-bound Circuit IDs, full 20-byte vendor allowlists, and buyer bindings.
  * @dev    Every circuit maps 512 wires onto two 256-bit EVM words (`wires0`, `wires1`)
  *         and commits the complete post-evaluation silicon state via SHA-256 precompile (0x02).
+ *         Anchored to canonical X Layer Mainnet (196) TapeOut contracts:
+ *           - ProcessorFactory: 0x1f09DAeFA827f02CBb40967cc91b259763760761
+ *           - SiteRegistry    : 0xd6EFb7adCc9c83dC4924Ad56f6a8E4e969b9ADB6
+ *           - DeWEB Hub       : 0xe61A9C7213a6Aa616C246a2B569e555B417b25ee
  */
 contract TapeOutCircuitProcessor is ITapeOutProcessor {
     uint32 public constant MAGIC_TAPC = 0x54415043; // "TAPC"
     uint16 public constant VERSION_V1 = 1;
     uint16 public constant MAX_WIRES = 512;
+    uint256 public constant MAX_VENDORS_PER_CIRCUIT = 64;
 
     // TapeOut ERC-1155 Primitive Gate Token IDs
     uint256 public constant NAND_GATE_TOKEN_ID = 1;
     uint256 public constant LATCH_GATE_TOKEN_ID = 2;
+
+    // Canonical OKX X Layer (Chain ID 196) TapeOut Protocol Contracts (TAP-02 / TAP-10 / TAP-11)
+    address public constant XLAYER_TAPEOUT_PROCESSOR_FACTORY = 0x1f09DAeFA827f02CBb40967cc91b259763760761;
+    address public constant XLAYER_TAPEOUT_SITE_REGISTRY = 0xd6EFb7adCc9c83dC4924Ad56f6a8E4e969b9ADB6;
+    address public constant XLAYER_TAPEOUT_DEWEB_HUB = 0xe61A9C7213a6Aa616C246a2B569e555B417b25ee;
 
     string public constant name = "TapeOut GuardedPay Silicon Circuit";
     string public constant symbol = "TAP-FUSE";
@@ -33,11 +48,15 @@ contract TapeOutCircuitProcessor is ITapeOutProcessor {
         uint16 latchWire;
         bool latchTripped;
         bytes32 lastTripReason;
+        bytes32 bytecodeSha256;
+        bytes32 salt;
         bytes bytecode;
     }
 
     uint256 public totalCircuits;
     mapping(bytes32 => CircuitContainer) private _circuits;
+    mapping(bytes32 => mapping(address => bool)) private _authorizedBuyers;
+    mapping(bytes32 => mapping(address => bool)) private _authorizedVendors;
     mapping(uint256 => bytes32) public circuitIdOfToken;
     mapping(uint256 => address) public ownerOf;
     mapping(address => uint256) public balanceOf;
@@ -51,52 +70,64 @@ contract TapeOutCircuitProcessor is ITapeOutProcessor {
     error CircuitAlreadyRegistered(bytes32 circuitId);
     error CircuitNotFound(bytes32 circuitId);
     error UnauthorizedCircuitCaller(address caller);
+    error InvalidVendorAllowlist();
+    error InvalidZeroAddress();
 
     /**
-     * @notice Etch (register) a compiled gate-level netlist as an immutable ERC-721 Circuit Container.
+     * @notice Compute anti-front-running Circuit ID bound to registrant address, salt, and SHA-256(bytecode).
+     */
+    function computeCircuitId(
+        address owner,
+        bytes32 salt,
+        bytes calldata bytecode
+    ) external pure returns (bytes32) {
+        return keccak256(abi.encode(owner, salt, sha256(bytecode)));
+    }
+
+    /**
+     * @notice Etch (register) a compiled gate-level netlist as an ERC-721 Circuit Container.
+     * @dev    `circuitId = keccak256(abi.encode(msg.sender, salt, sha256(bytecode)))` prevents
+     *         mempool front-running hijacks of public bytecodes. Requires explicit 20-byte seller allowlist.
      */
     function registerCircuit(
         bytes calldata bytecode,
-        address escrowOperator
+        address escrowOperator,
+        bytes32 salt,
+        address authorizedBuyer,
+        address[] calldata authorizedVendors
     ) external returns (bytes32 circuitId, uint256 tokenId) {
-        if (bytecode.length < 12) revert InvalidBytecodeHeader();
-
-        uint16 gateCount;
-        uint16 allowWire;
-        uint16 latchWire;
-        {
-            uint32 magic = _readCalldataU32(bytecode, 0);
-            uint16 version = (uint16(uint8(bytecode[4])) << 8) | uint16(uint8(bytecode[5]));
-            gateCount = (uint16(uint8(bytecode[6])) << 8) | uint16(uint8(bytecode[7]));
-            allowWire = (uint16(uint8(bytecode[8])) << 8) | uint16(uint8(bytecode[9]));
-            latchWire = (uint16(uint8(bytecode[10])) << 8) | uint16(uint8(bytecode[11]));
-
-            if (magic != MAGIC_TAPC || version != VERSION_V1) revert InvalidBytecodeHeader();
-            if (gateCount == 0 || allowWire >= MAX_WIRES || latchWire >= MAX_WIRES) {
-                revert InvalidBytecodeHeader();
-            }
-            if (bytecode.length != 12 + uint256(gateCount) * 4) revert InvalidBytecodeLength();
+        if (authorizedVendors.length == 0 || authorizedVendors.length > MAX_VENDORS_PER_CIRCUIT) {
+            revert InvalidVendorAllowlist();
         }
 
-        circuitId = sha256(bytecode);
+        bytes32 bytecodeHash = sha256(bytecode);
+        circuitId = keccak256(abi.encode(msg.sender, salt, bytecodeHash));
         if (_circuits[circuitId].tokenId != 0) revert CircuitAlreadyRegistered(circuitId);
 
-        (uint16 nandCount, uint16 latchCount) = _validateAndCountGates(bytecode, gateCount);
+        (uint16 nandCount, uint16 latchCount) = _storeCircuit(
+            circuitId,
+            bytecode,
+            escrowOperator,
+            bytecodeHash,
+            salt
+        );
 
         tokenId = ++totalCircuits;
-        _circuits[circuitId] = CircuitContainer({
-            tokenId: tokenId,
-            owner: msg.sender,
-            escrowOperator: escrowOperator,
-            gateCount: gateCount,
-            nandCount: nandCount,
-            latchCount: latchCount,
-            allowWire: allowWire,
-            latchWire: latchWire,
-            latchTripped: false,
-            lastTripReason: bytes32(0),
-            bytecode: bytecode
-        });
+        _circuits[circuitId].tokenId = tokenId;
+
+        _authorizedBuyers[circuitId][msg.sender] = true;
+        emit AuthorizedBuyerUpdated(circuitId, msg.sender, true);
+        if (authorizedBuyer != address(0) && authorizedBuyer != msg.sender) {
+            _authorizedBuyers[circuitId][authorizedBuyer] = true;
+            emit AuthorizedBuyerUpdated(circuitId, authorizedBuyer, true);
+        }
+
+        for (uint256 i = 0; i < authorizedVendors.length; ++i) {
+            address vendor = authorizedVendors[i];
+            if (vendor == address(0)) revert InvalidZeroAddress();
+            _authorizedVendors[circuitId][vendor] = true;
+            emit VendorAllowlistUpdated(circuitId, vendor, true);
+        }
 
         circuitIdOfToken[tokenId] = circuitId;
         ownerOf[tokenId] = msg.sender;
@@ -106,12 +137,83 @@ contract TapeOutCircuitProcessor is ITapeOutProcessor {
         emit CircuitEtched(circuitId, tokenId, msg.sender, escrowOperator, nandCount, latchCount);
     }
 
+    function _storeCircuit(
+        bytes32 circuitId,
+        bytes calldata bytecode,
+        address escrowOperator,
+        bytes32 bytecodeHash,
+        bytes32 salt
+    ) private returns (uint16 nandCount, uint16 latchCount) {
+        if (bytecode.length < 12) revert InvalidBytecodeHeader();
+
+        uint32 magic = _readCalldataU32(bytecode, 0);
+        uint16 version = (uint16(uint8(bytecode[4])) << 8) | uint16(uint8(bytecode[5]));
+        uint16 gateCount = (uint16(uint8(bytecode[6])) << 8) | uint16(uint8(bytecode[7]));
+        uint16 allowWire = (uint16(uint8(bytecode[8])) << 8) | uint16(uint8(bytecode[9]));
+        uint16 latchWire = (uint16(uint8(bytecode[10])) << 8) | uint16(uint8(bytecode[11]));
+
+        if (magic != MAGIC_TAPC || version != VERSION_V1) revert InvalidBytecodeHeader();
+        if (gateCount == 0 || allowWire >= MAX_WIRES || latchWire >= MAX_WIRES) {
+            revert InvalidBytecodeHeader();
+        }
+        if (bytecode.length != 12 + uint256(gateCount) * 4) revert InvalidBytecodeLength();
+
+        (nandCount, latchCount) = _validateAndCountGates(bytecode, gateCount);
+
+        CircuitContainer storage c = _circuits[circuitId];
+        c.owner = msg.sender;
+        c.escrowOperator = escrowOperator;
+        c.gateCount = gateCount;
+        c.nandCount = nandCount;
+        c.latchCount = latchCount;
+        c.allowWire = allowWire;
+        c.latchWire = latchWire;
+        c.bytecodeSha256 = bytecodeHash;
+        c.salt = salt;
+        c.bytecode = bytecode;
+    }
+
     function setEscrowOperator(bytes32 circuitId, address newOperator) external {
         CircuitContainer storage c = _circuits[circuitId];
         if (c.tokenId == 0) revert CircuitNotFound(circuitId);
         if (msg.sender != c.owner) revert UnauthorizedCircuitCaller(msg.sender);
         c.escrowOperator = newOperator;
         emit EscrowOperatorUpdated(circuitId, newOperator);
+    }
+
+    function setAuthorizedBuyer(bytes32 circuitId, address buyer, bool allowed) external {
+        CircuitContainer storage c = _circuits[circuitId];
+        if (c.tokenId == 0) revert CircuitNotFound(circuitId);
+        if (msg.sender != c.owner) revert UnauthorizedCircuitCaller(msg.sender);
+        if (buyer == address(0)) revert InvalidZeroAddress();
+        _authorizedBuyers[circuitId][buyer] = allowed;
+        emit AuthorizedBuyerUpdated(circuitId, buyer, allowed);
+    }
+
+    function setAuthorizedVendor(bytes32 circuitId, address vendor, bool allowed) external {
+        CircuitContainer storage c = _circuits[circuitId];
+        if (c.tokenId == 0) revert CircuitNotFound(circuitId);
+        if (msg.sender != c.owner) revert UnauthorizedCircuitCaller(msg.sender);
+        if (vendor == address(0)) revert InvalidZeroAddress();
+        _authorizedVendors[circuitId][vendor] = allowed;
+        emit VendorAllowlistUpdated(circuitId, vendor, allowed);
+    }
+
+    /**
+     * @notice Read-only check against canonical X Layer TapeOut Mainnet infrastructure when deployed on Chain ID 196.
+     */
+    function queryLiveTapeOutEcosystem()
+        external
+        view
+        returns (uint256 factoryCpuCount, uint256 dewebMaxPayload, bool siteRegistryDeployed)
+    {
+        if (XLAYER_TAPEOUT_PROCESSOR_FACTORY.code.length > 0) {
+            factoryCpuCount = ITapeOutProcessorFactory(XLAYER_TAPEOUT_PROCESSOR_FACTORY).cpuCount();
+        }
+        if (XLAYER_TAPEOUT_DEWEB_HUB.code.length > 0) {
+            dewebMaxPayload = ITapeOutDeWEBHub(XLAYER_TAPEOUT_DEWEB_HUB).MAX_PAYLOAD();
+        }
+        siteRegistryDeployed = XLAYER_TAPEOUT_SITE_REGISTRY.code.length > 0;
     }
 
     /**
@@ -230,6 +332,24 @@ contract TapeOutCircuitProcessor is ITapeOutProcessor {
         CircuitContainer storage c = _circuits[circuitId];
         if (c.tokenId == 0) revert CircuitNotFound(circuitId);
         return c.owner;
+    }
+
+    function isBuyerAuthorized(bytes32 circuitId, address buyer) external view override returns (bool) {
+        CircuitContainer storage c = _circuits[circuitId];
+        if (c.tokenId == 0) revert CircuitNotFound(circuitId);
+        return buyer == c.owner || _authorizedBuyers[circuitId][buyer];
+    }
+
+    function isVendorAuthorized(bytes32 circuitId, address vendor) external view override returns (bool) {
+        CircuitContainer storage c = _circuits[circuitId];
+        if (c.tokenId == 0) revert CircuitNotFound(circuitId);
+        return _authorizedVendors[circuitId][vendor];
+    }
+
+    function bytecodeSha256(bytes32 circuitId) external view override returns (bytes32) {
+        CircuitContainer storage c = _circuits[circuitId];
+        if (c.tokenId == 0) revert CircuitNotFound(circuitId);
+        return c.bytecodeSha256;
     }
 
     function getCircuitMetadata(

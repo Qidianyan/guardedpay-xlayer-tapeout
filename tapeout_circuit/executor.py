@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import struct
-from typing import Dict
+from typing import Dict, Optional
 
 from .netlist_compiler import (
     BYTECODE_VERSION,
@@ -66,7 +66,12 @@ class CircuitEvaluationResult:
 class TapeOutCircuitExecutor:
     """Stateful/stateless deterministic VM for `TAP-Circuit-v1` silicon netlists."""
 
-    def __init__(self, bytecode: bytes, initial_latch_tripped: bool = False) -> None:
+    def __init__(
+        self,
+        bytecode: bytes,
+        initial_latch_tripped: bool = False,
+        circuit_id: Optional[bytes | str] = None,
+    ) -> None:
         if len(bytecode) < 12:
             raise ValueError("Bytecode shorter than 12-byte TAPC header")
         magic, version, gate_count, allow_wire, latch_wire = struct.unpack(">4sHHHH", bytecode[:12])
@@ -81,7 +86,18 @@ class TapeOutCircuitExecutor:
             raise ValueError("Output wire index exceeds 512-wire bitplane")
 
         self._bytecode = bytecode
-        self._circuit_id = hashlib.sha256(bytecode).digest()
+        if circuit_id is None:
+            self._circuit_id = hashlib.sha256(bytecode).digest()
+        elif isinstance(circuit_id, bytes):
+            if len(circuit_id) != 32:
+                raise ValueError(f"circuit_id must be 32 bytes, got {len(circuit_id)}")
+            self._circuit_id = circuit_id
+        else:
+            cleaned = circuit_id[2:] if circuit_id.startswith("0x") else circuit_id
+            raw_cid = bytes.fromhex(cleaned)
+            if len(raw_cid) != 32:
+                raise ValueError(f"circuit_id must be 32 bytes, got {len(raw_cid)}")
+            self._circuit_id = raw_cid
         self._gate_count = gate_count
         self._allow_wire = allow_wire
         self._latch_wire = latch_wire

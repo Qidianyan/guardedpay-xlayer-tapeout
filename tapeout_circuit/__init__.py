@@ -16,6 +16,8 @@ from .netlist_compiler import (
     CompiledCircuit,
     BudgetFusePolicy,
     synthesize_budget_fuse_circuit,
+    compute_bound_circuit_id,
+    default_circuit_salt,
     vendor_address_to_tag16,
     micro_usdt_to_units16,
 )
@@ -34,6 +36,8 @@ __all__ = [
     "CompiledCircuit",
     "BudgetFusePolicy",
     "synthesize_budget_fuse_circuit",
+    "compute_bound_circuit_id",
+    "default_circuit_salt",
     "vendor_address_to_tag16",
     "micro_usdt_to_units16",
     "CircuitInputs",

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 pragma solidity ^0.8.24;
 
 import {ITapeOutProcessor} from "./ITapeOutProcessor.sol";
@@ -11,8 +11,12 @@ interface IERC20Minimal {
  * @title TapeOutEscrowX402
  * @notice X Layer x402 Machine Micropayment Escrow gated by TapeOut Gate-Level Circuits
  *         and settled automatically via Proof-of-Data (PoD) Chunked SHA-256 Merkle Verification.
- * @dev    Native support for X Layer Mainnet (Chain ID 196, USDT 0x1E4a5963aBFD975d8c9021ce480b42188849D41d)
- *         and X Layer Testnet (Chain ID 1952) using 6-decimal USDT precision.
+ * @dev    Hardened security model:
+ *           1. Tenant-isolated circuits: only circuitOwner or an owner-authorized buyer may lock against a circuitId.
+ *           2. Full 160-bit seller address allowlist check alongside the 16-bit circuit tag filter.
+ *           3. Supports both EOA EIP-712 (low-s ECDSA) and EIP-1271 contract wallets (OKX AA).
+ *           4. Strict role separation on settlement: only seller or an authorized independent arbiter (never buyer)
+ *              can call submitPoDAndSettle(); buyer recovers funds on timeout after deadline + EXPIRY_GRACE_SECONDS.
  */
 contract TapeOutEscrowX402 {
     uint256 public constant XLAYER_MAINNET_CHAIN_ID = 196;
@@ -22,6 +26,7 @@ contract TapeOutEscrowX402 {
     uint256 public constant DEFAULT_UNIT_QUANTUM = 10_000; // 0.010000 USDT in 6 decimals
     uint256 public constant MAX_FEE_BPS = 300; // Hard protocol cap: 3.00%
     uint256 public constant EXPIRY_GRACE_SECONDS = 3600;
+    bytes4 private constant EIP1271_MAGIC_VALUE = 0x1626ba7e;
 
     bytes32 public constant EIP712_DOMAIN_TYPEHASH =
         keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
@@ -83,6 +88,9 @@ contract TapeOutEscrowX402 {
 
     uint256 private _reentrancyLock = 1;
     mapping(bytes32 => EscrowOrder) public orders;
+    mapping(address => bool) public authorizedArbiters;
+
+    event ArbiterUpdated(address indexed arbiter, bool authorized);
 
     event EscrowLockedX402(
         bytes32 indexed orderId,
@@ -123,6 +131,8 @@ contract TapeOutEscrowX402 {
     error InvalidOrderParameters();
     error OrderAlreadyExists(bytes32 orderId);
     error OrderDeadlineExpired(uint64 deadline, uint256 currentTimestamp);
+    error UnauthorizedCircuitBuyer(bytes32 circuitId, address buyer);
+    error UnauthorizedVendorAddress(bytes32 circuitId, address seller);
     error InvalidMandateSignature();
     error CircuitLatchAlreadyTripped(bytes32 circuitId);
     error CircuitGuardrailBlocked(bytes32 circuitId, uint16 amountUnits, uint16 vendorTag);
@@ -168,6 +178,13 @@ contract TapeOutEscrowX402 {
         _cachedDomainSeparator = _buildDomainSeparator();
     }
 
+    function setArbiter(address arbiter, bool authorized) external {
+        if (msg.sender != governance) revert UnauthorizedSettlementCaller(msg.sender);
+        if (arbiter == address(0)) revert InvalidOrderParameters();
+        authorizedArbiters[arbiter] = authorized;
+        emit ArbiterUpdated(arbiter, authorized);
+    }
+
     function domainSeparator() public view returns (bytes32) {
         if (block.chainid == _cachedChainId) {
             return _cachedDomainSeparator;
@@ -207,7 +224,8 @@ contract TapeOutEscrowX402 {
     }
 
     /**
-     * @notice Step 1: Verify EIP-712 Mandate + Execute TapeOut Gate-Level Circuit + Lock 6-decimal USDT.
+     * @notice Step 1: Verify circuit ownership/buyer binding, full 20-byte seller allowlist,
+     *                 EIP-712 / EIP-1271 Mandate, and TapeOut Gate-Level Circuit; then lock 6-decimal USDT.
      */
     function lockPaymentX402(
         LockParams calldata p,
@@ -231,16 +249,29 @@ contract TapeOutEscrowX402 {
             revert OrderDeadlineExpired(p.deadline, block.timestamp);
         }
 
-        // 1. Verify buyer principal EIP-712 authorization
+        // 1. Tenant isolation: buyer MUST own the circuit or be explicitly authorized by circuitOwner
+        {
+            address ownerAddr = processor.circuitOwner(p.circuitId);
+            if (p.buyer != ownerAddr && !processor.isBuyerAuthorized(p.circuitId, p.buyer)) {
+                revert UnauthorizedCircuitBuyer(p.circuitId, p.buyer);
+            }
+        }
+
+        // 2. Full 20-byte (160-bit) seller address gate to block 16-bit tag collision attacks
+        if (!processor.isVendorAuthorized(p.circuitId, p.seller)) {
+            revert UnauthorizedVendorAddress(p.circuitId, p.seller);
+        }
+
+        // 3. Verify buyer principal authorization (EOA low-s ECDSA or EIP-1271 OKX AA wallet)
         {
             bytes32 digest = hashMandateLock(p);
-            address recovered = _recoverSigner(digest, mandateSignature);
-            if (recovered == address(0) || recovered != p.buyer) {
+            address verifiedSigner = _recoverSigner(p.buyer, digest, mandateSignature);
+            if (verifiedSigner == address(0) || verifiedSigner != p.buyer) {
                 revert InvalidMandateSignature();
             }
         }
 
-        // 2. Convert 6-decimal USDT into ceiling-rounded 16-bit quantum units & evaluate circuit
+        // 4. Convert 6-decimal USDT into ceiling-rounded 16-bit quantum units & evaluate silicon circuit
         bytes32 actualCircuitDigest;
         {
             uint256 rawUnits = (p.amountMicroUsdt + unitQuantum - 1) / unitQuantum;
@@ -266,7 +297,7 @@ contract TapeOutEscrowX402 {
             actualCircuitDigest = evalDigest;
         }
 
-        // 4. Record order & lock USDT
+        // 5. Record order & lock USDT
         orders[p.orderId] = EscrowOrder({
             circuitId: p.circuitId,
             buyer: p.buyer,
@@ -324,8 +355,8 @@ contract TapeOutEscrowX402 {
 
     /**
      * @notice Step 2: Verify delivered PoD shard SHA-256 hashes.
-     *         - Exact match => Auto-releases 99.5% USDT to seller + 0.5% protocol fee.
-     *         - Mismatch    => Freezes order on-chain AND trips the TapeOut SR_LATCH hardware circuit breaker!
+     *         Restricted strictly to `o.seller` or a governance-authorized independent arbiter.
+     *         Buyers are strictly forbidden from calling this function (prevents front-run self-freeze defaults).
      */
     function submitPoDAndSettle(
         bytes32 orderId,
@@ -336,8 +367,14 @@ contract TapeOutEscrowX402 {
         if (o.state != OrderState.LOCKED) {
             revert InvalidOrderState(orderId, o.state);
         }
-        if (msg.sender != o.seller && msg.sender != o.buyer && msg.sender != governance) {
+        if (msg.sender == o.buyer) {
             revert UnauthorizedSettlementCaller(msg.sender);
+        }
+        if (msg.sender != o.seller && !authorizedArbiters[msg.sender]) {
+            revert UnauthorizedSettlementCaller(msg.sender);
+        }
+        if (block.timestamp > uint256(o.deadline) + EXPIRY_GRACE_SECONDS) {
+            revert OrderDeadlineExpired(o.deadline, block.timestamp);
         }
 
         bytes32 actualPodRoot;
@@ -418,6 +455,9 @@ contract TapeOutEscrowX402 {
         if (o.state != OrderState.LOCKED) {
             revert InvalidOrderState(orderId, o.state);
         }
+        if (msg.sender != o.buyer && msg.sender != governance) {
+            revert UnauthorizedSettlementCaller(msg.sender);
+        }
         uint256 unlockAt = uint256(o.deadline) + EXPIRY_GRACE_SECONDS;
         if (block.timestamp <= unlockAt) {
             revert GracePeriodNotElapsed(unlockAt);
@@ -428,7 +468,29 @@ contract TapeOutEscrowX402 {
         emit EscrowRefunded(orderId, o.buyer, o.amountMicroUsdt, prev);
     }
 
-    function _recoverSigner(bytes32 digest, bytes calldata sig) private pure returns (address) {
+    function _recoverSigner(
+        address expectedSigner,
+        bytes32 digest,
+        bytes calldata sig
+    ) private view returns (address) {
+        if (expectedSigner == address(0)) return address(0);
+
+        if (expectedSigner.code.length > 0) {
+            (bool ok, bytes memory ret) = expectedSigner.staticcall(
+                abi.encodeWithSelector(EIP1271_MAGIC_VALUE, digest, sig)
+            );
+            if (ok && ret.length >= 32) {
+                bytes32 word;
+                assembly {
+                    word := mload(add(ret, 32))
+                }
+                if (word == bytes32(EIP1271_MAGIC_VALUE)) {
+                    return expectedSigner;
+                }
+            }
+            return address(0);
+        }
+
         if (sig.length != 65) return address(0);
         bytes32 r;
         bytes32 s;
@@ -440,6 +502,7 @@ contract TapeOutEscrowX402 {
         }
         if (v < 27) v += 27;
         if (v != 27 && v != 28) return address(0);
+        if (r == bytes32(0) || s == bytes32(0)) return address(0);
         if (uint256(s) > SECP256K1_HALF_N) return address(0);
         return ecrecover(digest, v, r, s);
     }

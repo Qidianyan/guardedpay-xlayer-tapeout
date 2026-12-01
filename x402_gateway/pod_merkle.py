@@ -129,14 +129,40 @@ class PoDBundle:
     def pod_root_hex(self) -> str:
         return "0x" + self.pod_root_bytes.hex()
 
-    def to_tap11_manifest(self, resource_uri: str, mime_type: str = "application/json") -> Dict[str, Any]:
+    def to_tap10_site_bundle(
+        self,
+        *,
+        chain_id: int = 196,
+        area_code: int = 2,
+        uri_template: str = "tape://<#ID>.2.<cpuNum>.tape/index.html",
+        file_path: str = "/index.html",
+        mime_type: str = "text/html; charset=utf-8",
+        circuit_id: str = "",
+        bytecode_sha256: str = "",
+    ) -> Dict[str, Any]:
+        """Build TAP-10 DeWEB SiteRegistry-compatible chunk bundle + PoD Merkle metadata."""
         return {
-            "tap_standard": "TAP-11/DeWEB-PoD-1.0",
-            "resource_uri": resource_uri,
+            "tap_standard": "TAP-10/DeWEB-SiteBundle-1.0",
+            "chain_id": chain_id,
+            "area_code": area_code,
+            "tap10_uri_template": uri_template,
+            "tap10_web_alias_template": uri_template.replace("tape://", "web+tape://", 1),
+            "site_path": file_path,
             "mime_type": mime_type,
+            "deployment_status": "local_staging_ready_for_siteregistry_upload",
+            "circuit_id": circuit_id,
+            "bytecode_sha256": bytecode_sha256,
+            "xlayer_contracts": {
+                "processor_factory": "0x1f09DAeFA827f02CBb40967cc91b259763760761",
+                "container_opener": "0x536adD8F30f03b69f6fbF29d425A816A0dC50106",
+                "site_registry": "0xd6EFb7adCc9c83dC4924Ad56f6a8E4e969b9ADB6",
+                "domain_binding": "0x68809Fd2fb343aA57D0aeB7f33Defe477c9666f9",
+                "deweb_hub": "0xe61A9C7213a6Aa616C246a2B569e555B417b25ee",
+            },
             "payload_size_bytes": self.payload_size_bytes,
             "chunk_size_bytes": self.chunk_size_bytes,
             "chunk_count": self.chunk_count,
+            "siteregistry_chunk_max_bytes": 24000,
             "full_payload_sha256": self.full_payload_sha256_hex,
             "pod_merkle_root": self.pod_root_hex,
             "chunks": [
@@ -149,6 +175,13 @@ class PoDBundle:
                 for idx, ch_hex in enumerate(self.chunk_sha256_hexes)
             ],
         }
+
+    def to_tap11_manifest(self, resource_uri: str, mime_type: str = "application/json") -> Dict[str, Any]:
+        """Legacy helper returning PoD bundle metadata (prefer `to_tap10_site_bundle` + TAP-11 service manifest)."""
+        return self.to_tap10_site_bundle(
+            uri_template=resource_uri,
+            mime_type=mime_type,
+        )
 
 
 def build_pod_bundle(payload: bytes, chunk_size: int = DEFAULT_CHUNK_SIZE) -> PoDBundle:

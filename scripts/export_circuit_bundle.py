@@ -1,4 +1,4 @@
-"""Compile canonical GuardedPay TapeOut Netlist & Bytecode Artifact for X Layer (196)."""
+"""Compile canonical GuardedPay TapeOut Netlist & Bytecode Artifacts (TAPC v1 + TAP-02) for X Layer (196)."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from tapeout_circuit import (
     BudgetFusePolicy,
     CircuitInputs,
     TapeOutCircuitExecutor,
+    default_circuit_salt,
     micro_usdt_to_units16,
     synthesize_budget_fuse_circuit,
     vendor_address_to_tag16,
@@ -22,8 +23,10 @@ from x402_gateway import derive_ephemeral_keypair
 
 
 def export_canonical_circuit() -> dict:
+    _, ref_owner = derive_ephemeral_keypair("evm_circuit_owner")
     _, vendor_alpha = derive_ephemeral_keypair("xlayer_alpha_data_provider_v1")
     _, vendor_beta = derive_ephemeral_keypair("xlayer_zkevm_audit_provider_v1")
+    ref_salt = default_circuit_salt()
 
     policy = BudgetFusePolicy(
         policy_name="XLayer_x402_2USDT_DualVendor_Fuse_v1",
@@ -31,9 +34,14 @@ def export_canonical_circuit() -> dict:
         authorized_vendors=(vendor_alpha, vendor_beta),
         unit_quantum_micro_usdt=10_000,  # 0.010000 USDT per quantum unit
         chain_id=196,
+        circuit_owner=ref_owner,
+        circuit_salt=ref_salt,
     )
     compiled = synthesize_budget_fuse_circuit(policy)
-    executor = TapeOutCircuitExecutor(compiled.bytecode)
+    executor = TapeOutCircuitExecutor(
+        compiled.bytecode,
+        circuit_id=compiled.circuit_id_bytes,
+    )
 
     # Sample golden vectors for cross-verification in Solidity EVM & Browser DeWEB
     tag_alpha = vendor_address_to_tag16(vendor_alpha)
@@ -125,10 +133,15 @@ def export_canonical_circuit() -> dict:
     bin_path = out_dir / "guardedpay_fuse_v1.tapc.bin"
     bin_path.write_bytes(compiled.bytecode)
 
-    print(f"[TapeOut Compiler] Circuit ID     : {compiled.circuit_id_hex}")
-    print(f"[TapeOut Compiler] Gates          : {len(compiled.gates)} ({compiled.nand_count} NAND + {compiled.latch_count} SR_LATCH)")
-    print(f"[TapeOut Compiler] Wires Allocated: {compiled.total_wires_used} / 512")
-    print(f"[TapeOut Compiler] Bytecode Size  : {len(compiled.bytecode)} bytes -> {bin_path.name}")
+    tap02_path = out_dir / "guardedpay_fuse_v1.tap02.bin"
+    tap02_path.write_bytes(compiled.tap02_netlist)
+
+    print(f"[TapeOut Compiler] Bytecode SHA-256 : {compiled.bytecode_sha256_hex}")
+    print(f"[TapeOut Compiler] Bound Circuit ID : {compiled.circuit_id_hex}")
+    print(f"[TapeOut Compiler] Gates            : {len(compiled.gates)} ({compiled.nand_count} NAND + {compiled.latch_count} SR_LATCH)")
+    print(f"[TapeOut Compiler] Wires Allocated  : {compiled.total_wires_used} / 512")
+    print(f"[TapeOut Compiler] TAPC Bytecode    : {len(compiled.bytecode)} B -> {bin_path.name}")
+    print(f"[TapeOut Compiler] TAP-02 Netlist   : {len(compiled.tap02_netlist)} B (nIn={compiled.tap02_n_in}, nOut={compiled.tap02_n_out}) -> {tap02_path.name}")
     return netlist_dict
 
 

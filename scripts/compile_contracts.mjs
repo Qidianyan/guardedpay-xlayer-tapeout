@@ -9,6 +9,7 @@ const artifactsDir = path.join(contractsDir, "artifacts");
 
 export function compileAllContracts(writeArtifacts = true) {
   const sourceFiles = [
+    "ITapeOutEcosystem.sol",
     "ITapeOutProcessor.sol",
     "TapeOutCircuitProcessor.sol",
     "TapeOutEscrowX402.sol",

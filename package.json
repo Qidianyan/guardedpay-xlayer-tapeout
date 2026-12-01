@@ -17,7 +17,7 @@
     "deweb"
   ],
   "author": "GuardedPay TapeOut Team",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "type": "module",
   "dependencies": {
     "@ethereumjs/common": "^4.4.0",

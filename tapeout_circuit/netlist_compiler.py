@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 import hashlib
 import json
 import struct
-from typing import Any, Dict, List, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 MAGIC_HEADER = b"TAPC"
 BYTECODE_VERSION = 1
@@ -44,6 +44,46 @@ NAND_TOKEN_ID = 1
 LATCH_TOKEN_ID = 2
 
 DEFAULT_UNIT_QUANTUM_MICRO_USDT = 10_000  # 0.01 USDT in 6-decimal X Layer USDT
+DEFAULT_CIRCUIT_SALT_LABEL = "GUARDEDPAY_TAPEOUT_V1_SALT"
+
+
+def compute_bound_circuit_id(
+    owner_address: str,
+    salt32: bytes | str,
+    bytecode_or_sha256: bytes,
+) -> bytes:
+    """Compute anti-front-running Circuit ID: keccak256(abi.encode(owner, salt, sha256(bytecode)))."""
+    from x402_gateway.crypto_eip712 import keccak256
+
+    cleaned_owner = owner_address.strip().lower()
+    if cleaned_owner.startswith("0x"):
+        cleaned_owner = cleaned_owner[2:]
+    owner_raw = bytes.fromhex(cleaned_owner)
+    if len(owner_raw) != 20:
+        raise ValueError(f"Expected 20-byte owner EVM address, got {owner_address!r}")
+
+    if isinstance(salt32, str):
+        s_clean = salt32[2:] if salt32.startswith("0x") else salt32
+        salt_raw = bytes.fromhex(s_clean)
+    else:
+        salt_raw = salt32
+    if len(salt_raw) != 32:
+        raise ValueError(f"Expected 32-byte salt, got {len(salt_raw)} bytes")
+
+    b_sha = (
+        bytecode_or_sha256
+        if len(bytecode_or_sha256) == 32
+        else hashlib.sha256(bytecode_or_sha256).digest()
+    )
+    encoded = (b"\x00" * 12 + owner_raw) + salt_raw + b_sha
+    return keccak256(encoded)
+
+
+def default_circuit_salt() -> bytes:
+    """Deterministic 32-byte salt for GuardedPay reference deployments."""
+    from x402_gateway.crypto_eip712 import keccak256
+
+    return keccak256(DEFAULT_CIRCUIT_SALT_LABEL.encode("utf-8"))
 
 
 def vendor_address_to_tag16(address: str) -> int:
@@ -124,6 +164,8 @@ class BudgetFusePolicy:
     authorized_vendors: Tuple[str, ...]
     unit_quantum_micro_usdt: int = DEFAULT_UNIT_QUANTUM_MICRO_USDT
     chain_id: int = 196  # X Layer Mainnet default (1952 Testnet supported)
+    circuit_owner: Optional[str] = None
+    circuit_salt: Optional[bytes] = None
 
     def __post_init__(self) -> None:
         if self.max_budget_micro_usdt <= 0:
@@ -133,6 +175,8 @@ class BudgetFusePolicy:
             raise ValueError("max_budget_micro_usdt exceeds 16-bit quantum range; increase unit_quantum_micro_usdt")
         if not (1 <= len(self.authorized_vendors) <= 2):
             raise ValueError("Silicon dual-slot comparator requires 1 or 2 authorized vendor addresses")
+        if self.circuit_salt is not None and len(self.circuit_salt) != 32:
+            raise ValueError("circuit_salt must be 32 bytes")
 
 
 @dataclass(frozen=True)
@@ -150,8 +194,17 @@ class CompiledCircuit:
     fuse_intact_wire: int
     total_wires_used: int
     bytecode: bytes
+    bytecode_sha256_bytes: bytes
     circuit_id_bytes: bytes
+    tap02_netlist: bytes
+    tap02_n_in: int
+    tap02_n_out: int
+    tap02_n_state: int
     stage_probes: Dict[str, int] = field(default_factory=dict)
+
+    @property
+    def bytecode_sha256_hex(self) -> str:
+        return "0x" + self.bytecode_sha256_bytes.hex()
 
     @property
     def circuit_id_hex(self) -> str:
@@ -162,6 +215,10 @@ class CompiledCircuit:
         return "0x" + self.bytecode.hex()
 
     @property
+    def tap02_netlist_hex(self) -> str:
+        return "0x" + self.tap02_netlist.hex()
+
+    @property
     def nand_count(self) -> int:
         return sum(1 for g in self.gates if g.op == OP_NAND)
 
@@ -169,17 +226,40 @@ class CompiledCircuit:
     def latch_count(self) -> int:
         return sum(1 for g in self.gates if g.op == OP_SR_LATCH)
 
+    def derive_circuit_id(self, owner_address: str, salt32: bytes | str) -> str:
+        return "0x" + compute_bound_circuit_id(owner_address, salt32, self.bytecode_sha256_bytes).hex()
+
     def to_netlist_dict(self) -> Dict[str, Any]:
+        salt_hex = (
+            "0x" + self.policy.circuit_salt.hex()
+            if self.policy.circuit_salt is not None
+            else "0x" + ("00" * 32)
+        )
         return {
-            "tap_standard": "TAP-10/Circuit-1.0",
+            "tap_standard": "TAP-02/Netlist-1.0 + TAP-Circuit-v1",
             "protocol": "TapeOut-XLayer-GuardedPay",
             "chain_id": self.policy.chain_id,
+            "bytecode_sha256": self.bytecode_sha256_hex,
+            "circuit_owner": self.policy.circuit_owner,
+            "circuit_salt": salt_hex if self.policy.circuit_owner else None,
             "circuit_id": self.circuit_id_hex,
+            "xlayer_tapeout_anchors": {
+                "processor_factory": "0x1f09DAeFA827f02CBb40967cc91b259763760761",
+                "site_registry": "0xd6EFb7adCc9c83dC4924Ad56f6a8E4e969b9ADB6",
+                "deweb_hub": "0xe61A9C7213a6Aa616C246a2B569e555B417b25ee",
+            },
+            "tap02_export": {
+                "n_in": self.tap02_n_in,
+                "n_out": self.tap02_n_out,
+                "n_state": self.tap02_n_state,
+                "netlist_bytes": len(self.tap02_netlist),
+                "netlist_hex": self.tap02_netlist_hex,
+            },
             "erc721_container": {
                 "name": f"GuardedPay Fuse :: {self.policy.policy_name}",
                 "description": (
                     "Gate-level NAND + SR-LATCH hardware circuit breaker enforcing "
-                    "x402 micro-payment budget ceiling, authorized vendor SHA-256 tag, "
+                    "x402 micro-payment budget ceiling, full 20-byte + 16-bit vendor allowlist, "
                     "and Proof-of-Data (PoD) mismatch session lockdown on X Layer."
                 ),
                 "immutable_silicon_params": {
@@ -314,6 +394,100 @@ class _NetlistBuilder:
         return layer[0]
 
 
+def _encode_tap02_netlist(
+    max_units: int,
+    vendor_tags: Tuple[int, int],
+) -> Tuple[bytes, int, int, int]:
+    """Synthesize exact TAP-02 specification (opcode 0x00 NAND + 0x01 LATCH, u24 signals) netlist.
+
+    Layout: nIn = 34 (amount_units[0..15] + vendor_tag[0..15] + mandate_valid + latch_in),
+    nOut = 2 ([allow_out, latch_out] as final two signals), nState = 1 (sticky LATCH).
+    """
+    n_in = 34
+    n_out = 2
+    n_state = 1
+    next_sig = 2 + n_in  # 36
+    records = bytearray()
+
+    def add_nand(a: int, b: int) -> int:
+        nonlocal next_sig
+        out_s = next_sig
+        next_sig += 1
+        records.append(0x00)
+        records.extend(a.to_bytes(3, "big"))
+        records.extend(b.to_bytes(3, "big"))
+        return out_s
+
+    def add_not(x: int) -> int:
+        return add_nand(x, x)
+
+    def add_and(a: int, b: int) -> int:
+        return add_not(add_nand(a, b))
+
+    def add_or(a: int, b: int) -> int:
+        return add_nand(add_not(a), add_not(b))
+
+    def add_xnor(a: int, b: int) -> int:
+        n0 = add_nand(a, b)
+        n1 = add_nand(a, n0)
+        n2 = add_nand(b, n0)
+        return add_not(add_nand(n1, n2))
+
+    def add_and_tree(wires: Sequence[int]) -> int:
+        layer = list(wires)
+        while len(layer) > 1:
+            nxt: List[int] = []
+            for idx in range(0, len(layer), 2):
+                if idx + 1 < len(layer):
+                    nxt.append(add_and(layer[idx], layer[idx + 1]))
+                else:
+                    nxt.append(layer[idx])
+            layer = nxt
+        return layer[0]
+
+    def const_w(bit_val: int) -> int:
+        return WIRE_VCC if (bit_val & 1) else WIRE_GND
+
+    # 1. 16-bit unsigned magnitude comparator (amount_units <= max_units)
+    gt_prev = WIRE_GND
+    for bit in range(16):
+        a_w = WIRE_AMOUNT_LSB + bit
+        b_w = const_w((max_units >> bit) & 1)
+        not_b = add_not(b_w)
+        a_gt_b_n = add_nand(a_w, not_b)
+        eq_ab = add_xnor(a_w, b_w)
+        tie_prev_n = add_nand(eq_ab, gt_prev)
+        gt_prev = add_nand(a_gt_b_n, tie_prev_n)
+    budget_ok = add_not(gt_prev)
+
+    # 2. Dual-slot 16-bit vendor tag comparator
+    slot_matches: List[int] = []
+    for tag_val in vendor_tags:
+        bit_eqs = [
+            add_xnor(WIRE_VENDOR_LSB + bit, const_w((tag_val >> bit) & 1))
+            for bit in range(16)
+        ]
+        slot_matches.append(add_and_tree(bit_eqs))
+    vendor_ok = add_or(slot_matches[0], slot_matches[1])
+
+    # 3. Sticky LATCH (0x01) whose next-state `d` refers forward to `sticky_latch = q_prev | latch_in`
+    # Record `0x01` writes placeholder u24 patched once `sticky_latch` signal index is assigned.
+    latch_sig = next_sig
+    next_sig += 1
+    latch_d_offset = len(records) + 1
+    records.append(0x01)
+    records.extend((0).to_bytes(3, "big"))
+
+    sticky_latch = add_or(latch_sig, WIRE_LATCH_IN)
+    records[latch_d_offset : latch_d_offset + 3] = sticky_latch.to_bytes(3, "big")
+    fuse_intact = add_not(sticky_latch)
+
+    # 4. Final two outputs at signals [S-2, S-1]: allow_out, latch_out
+    _allow_out = add_and_tree([budget_ok, vendor_ok, WIRE_MANDATE_VALID, fuse_intact])
+    _latch_out = add_not(fuse_intact)
+    return bytes(records), n_in, n_out, n_state
+
+
 def synthesize_budget_fuse_circuit(policy: BudgetFusePolicy) -> CompiledCircuit:
     """Synthesize a complete 16-bit NAND + SR_LATCH procurement circuit breaker."""
     builder = _NetlistBuilder()
@@ -328,8 +502,6 @@ def synthesize_budget_fuse_circuit(policy: BudgetFusePolicy) -> CompiledCircuit:
     vendor_tags = (tags[0], tags[1])
 
     # Stage 1: 16-bit Unsigned Magnitude Comparator (amount_units <= max_budget_units)
-    # Computes gt_prev = (A[i..0] > B[i..0]) across i = 0..15 using 9 NAND gates per bit,
-    # then inverts MSB gt_15 to obtain budget_ok = (A <= B).
     gt_prev = WIRE_GND
     for bit in range(16):
         a_w = WIRE_AMOUNT_LSB + bit
@@ -394,7 +566,18 @@ def synthesize_budget_fuse_circuit(policy: BudgetFusePolicy) -> CompiledCircuit:
     )
     body = b"".join(struct.pack(">I", g.pack_u32()) for g in gates)
     bytecode = header + body
-    circuit_id_bytes = hashlib.sha256(bytecode).digest()
+    bytecode_sha256_bytes = hashlib.sha256(bytecode).digest()
+
+    if policy.circuit_owner is not None:
+        salt = policy.circuit_salt if policy.circuit_salt is not None else default_circuit_salt()
+        circuit_id_bytes = compute_bound_circuit_id(policy.circuit_owner, salt, bytecode_sha256_bytes)
+    else:
+        circuit_id_bytes = bytecode_sha256_bytes
+
+    tap02_bytes, tap02_n_in, tap02_n_out, tap02_n_state = _encode_tap02_netlist(
+        max_units,
+        vendor_tags,
+    )
 
     return CompiledCircuit(
         policy=policy,
@@ -408,7 +591,12 @@ def synthesize_budget_fuse_circuit(policy: BudgetFusePolicy) -> CompiledCircuit:
         fuse_intact_wire=fuse_intact_wire,
         total_wires_used=builder.next_wire,
         bytecode=bytecode,
+        bytecode_sha256_bytes=bytecode_sha256_bytes,
         circuit_id_bytes=circuit_id_bytes,
+        tap02_netlist=tap02_bytes,
+        tap02_n_in=tap02_n_in,
+        tap02_n_out=tap02_n_out,
+        tap02_n_state=tap02_n_state,
         stage_probes={
             "budget_ok": budget_ok_wire,
             "vendor_slot0_ok": slot_match_wires[0],

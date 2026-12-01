@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 pragma solidity ^0.8.24;
 
 /**
@@ -26,6 +26,18 @@ interface ITapeOutProcessor {
         address indexed owner
     );
 
+    event AuthorizedBuyerUpdated(
+        bytes32 indexed circuitId,
+        address indexed buyer,
+        bool allowed
+    );
+
+    event VendorAllowlistUpdated(
+        bytes32 indexed circuitId,
+        address indexed vendor,
+        bool allowed
+    );
+
     function evaluateCircuit(
         bytes32 circuitId,
         uint16 amountUnits,
@@ -40,4 +52,10 @@ interface ITapeOutProcessor {
     function isLatchTripped(bytes32 circuitId) external view returns (bool);
 
     function circuitOwner(bytes32 circuitId) external view returns (address);
+
+    function isBuyerAuthorized(bytes32 circuitId, address buyer) external view returns (bool);
+
+    function isVendorAuthorized(bytes32 circuitId, address vendor) external view returns (bool);
+
+    function bytecodeSha256(bytes32 circuitId) external view returns (bytes32);
 }

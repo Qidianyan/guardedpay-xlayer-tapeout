@@ -1,0 +1,71 @@
+{
+  "contractName": "ITapeOutSiteRegistry",
+  "sourceName": "ITapeOutEcosystem.sol",
+  "abi": [
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "container",
+          "type": "address"
+        },
+        {
+          "internalType": "string",
+          "name": "path",
+          "type": "string"
+        }
+      ],
+      "name": "fileInfo",
+      "outputs": [
+        {
+          "internalType": "uint32",
+          "name": "size",
+          "type": "uint32"
+        },
+        {
+          "internalType": "string",
+          "name": "contentType",
+          "type": "string"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "sha256Hash",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "uint40",
+          "name": "updatedAt",
+          "type": "uint40"
+        },
+        {
+          "internalType": "uint256",
+          "name": "chunkCount",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "container",
+          "type": "address"
+        }
+      ],
+      "name": "isOpenedContainer",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "",
+          "type": "bool"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    }
+  ],
+  "bytecode": "0x",
+  "deployedBytecode": "0x"
+}

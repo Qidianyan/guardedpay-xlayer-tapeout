@@ -68,7 +68,7 @@
       margin: 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 16px;
     }
 
     .topbar {
@@ -76,7 +76,7 @@
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 16px;
+      gap: 14px;
       padding: 16px 20px;
       background: var(--bg-panel);
       border: 1px solid var(--border-subtle);
@@ -147,6 +147,28 @@
       border-color: var(--cinnabar-red);
       background: var(--cinnabar-tint);
       color: var(--cinnabar-bright);
+    }
+
+    .mode-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--bg-panel);
+      border: 1px solid var(--amber-deep);
+      border-radius: 7px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--amber-bright);
+    }
+
+    .mode-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
     }
 
     .btn {
@@ -435,7 +457,7 @@
       padding: 12px 14px;
       border-radius: 6px;
       font-family: var(--font-mono);
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 600;
       border: 1px solid var(--border-subtle);
     }
@@ -450,6 +472,22 @@
       background: var(--cinnabar-tint);
       border-color: var(--cinnabar-red);
       color: var(--cinnabar-bright);
+    }
+
+    .registry-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .registry-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 10px;
     }
 
     .footer-note {
@@ -478,33 +516,45 @@
         </div>
         <div>
           <div class="brand-title">GuardedPay TapeOut · DeWEB (.tape) Silicon Audit Terminal</div>
-          <div class="brand-sub">X Layer Chain ID 196 · TAP-10 Gate-Level Circuit VM + TAP-11 Proof-of-Data (PoD) Verifier</div>
+          <div class="brand-sub">X Layer Chain ID 196 · TAP-02 / TAP-10 (Area 2) / TAP-11 Circuit VM + PoD Verifier</div>
         </div>
       </div>
       <div class="telemetry-pills">
-        <span class="pill pill-amber">Circuit ID: 0x88e8a66b...225401</span>
+        <span class="pill pill-amber" id="circuitIdPill">Circuit ID: 0xfbed4e4d...ab86d9</span>
         <span class="pill">BOM: 375 NAND + 1 SR_LATCH</span>
         <span class="pill" id="rpcStatusPill">X Layer 196 USDT6: 0x1E4a...D41d</span>
-        <button class="btn" id="pingRpcBtn" type="button">Ping Live X Layer RPC</button>
+        <button class="btn" id="pingRpcBtn" type="button">Query Live X Layer &amp; TapeOut</button>
       </div>
     </header>
+
+    <!-- Honest Execution Boundary & EIP-1193 OKX Wallet Bar -->
+    <section class="mode-bar" aria-label="Execution Mode and EIP-1193 Wallet">
+      <div id="executionModeBadge">
+        MODE: Local EVM / X Layer Read-Only Simulation (Ready for Mainnet/Testnet Deploy via deploy_xlayer.mjs)
+      </div>
+      <div class="mode-actions">
+        <span class="pill" id="walletStatusPill">EIP-1193 Wallet: Not Connected (Read-Only Sim)</span>
+        <button class="btn" id="connectWalletBtn" type="button">Connect OKX / EIP-1193 Wallet</button>
+        <button class="btn btn-amber" id="signMandateWalletBtn" type="button">Sign EIP-712 Mandate</button>
+      </div>
+    </section>
 
     <!-- 4 Interactive Preset Scenarios -->
     <section class="scenario-strip" aria-label="Audit Scenarios">
       <button class="scenario-card active" data-scenario="valid_settle" type="button">
         <span class="scenario-tag">SCENARIO 01 · CONDUCTIVE SETTLEMENT</span>
         <div class="scenario-name">Valid x402 Purchase ($0.50 USDT)</div>
-        <div class="scenario-desc">Authorized vendor + under $2.00 cap + 3/3 PoD SHA-256 shards verified → 99.5% released.</div>
+        <div class="scenario-desc">Authorized 20B vendor + under $2.00 cap + 3/3 PoD SHA-256 shards verified → 99.5% sim payout.</div>
       </button>
       <button class="scenario-card" data-scenario="prompt_injection" type="button">
         <span class="scenario-tag">SCENARIO 02 · PROMPT INJECTION + OVER-CAP</span>
         <div class="scenario-name">Malicious HTTP 402 ($500 Drain Attempt)</div>
-        <div class="scenario-desc">Hidden override directive + 50,000 quantum units → Blocked by 7-Cat Guard & 16-bit NAND CMP.</div>
+        <div class="scenario-desc">Hidden override directive (NFKC/ZW/Base64 checked) + 50,000 units → Blocked by Guard &amp; NAND CMP.</div>
       </button>
       <button class="scenario-card" data-scenario="pod_tamper_freeze" type="button">
         <span class="scenario-tag">SCENARIO 03 · PoD MISMATCH + LATCH TRIP</span>
-        <div class="scenario-name">1-Byte Payload Tamper → Freeze & Fuse Blow</div>
-        <div class="scenario-desc">Shard #1 corrupted in transit → PoD Merkle fails → Escrow FROZEN + SR_LATCH physically tripped!</div>
+        <div class="scenario-name">1-Byte Payload Tamper → Freeze &amp; Fuse Blow</div>
+        <div class="scenario-desc">Shard #1 corrupted in transit → PoD Merkle fails → Sim Escrow FROZEN + SR_LATCH tripped!</div>
       </button>
       <button class="scenario-card" data-scenario="post_trip_lockdown" type="button">
         <span class="scenario-tag">SCENARIO 04 · HARDWARE LATCH LOCKDOWN</span>
@@ -534,7 +584,7 @@
             <input id="amountUsdtInput" type="number" min="0.01" max="650" step="0.01" value="0.50" />
           </div>
           <div class="field">
-            <label for="vendorSelect">Target Seller Address (Tag16)</label>
+            <label for="vendorSelect">Target Seller Address (20B + Tag16)</label>
             <select id="vendorSelect">
               <option value="0x2627e5c7268d9DB93C33caA7C10FF3F193DB683c">Vendor Slot #0 (0x2627...683c · Tag 0xe6aa)</option>
               <option value="0xDc09Ae04b994173E0CA8D7E8b31A6e857a2A2eCE">Vendor Slot #1 (0xDc09...2eCE · Tag 0x11c1)</option>
@@ -542,7 +592,7 @@
             </select>
           </div>
           <div class="field">
-            <label for="mandateSelect">EIP-712 Principal Signature</label>
+            <label for="mandateSelect">EIP-712 / EIP-1271 Signature</label>
             <select id="mandateSelect">
               <option value="1">Verified (mandate_valid = 1)</option>
               <option value="0">Invalid / Forged (mandate_valid = 0)</option>
@@ -553,7 +603,6 @@
         <!-- Dynamic Silicon Gate Conduction SVG -->
         <div class="schematic-box">
           <svg id="circuitSvg" width="100%" height="232" viewBox="0 0 740 232" fill="none" role="img" aria-label="Gate-level NAND and SR-LATCH conduction schematic">
-            <!-- Stage Boxes -->
             <rect id="boxCmp" x="14" y="16" width="210" height="58" rx="6" fill="#1B1A18" stroke="#4A433A" stroke-width="1.6"/>
             <text x="26" y="37" fill="#FAF8F5" font-family="monospace" font-size="11.5" font-weight="bold">CMP16_BUDGET [145 NAND]</text>
             <text id="txtCmpSub" x="26" y="56" fill="#C8C1B4" font-family="monospace" font-size="10.5">50 &lt;= 200 units → Pin W184 = 1</text>
@@ -566,18 +615,15 @@
             <text x="26" y="181" fill="#FAF8F5" font-family="monospace" font-size="11.5" font-weight="bold">SR_LATCH FUSE [1 LATCH+1 NAND]</text>
             <text id="txtLatchSub" x="26" y="200" fill="#C8C1B4" font-family="monospace" font-size="10.5">Q=W408(0) → Intact W409 = 1</text>
 
-            <!-- Conduction Traces -->
             <path id="wireCmp" d="M224 45 H340 V96 H410" stroke="#15803D" stroke-width="2.6"/>
             <path id="wireVendor" d="M224 117 H410" stroke="#15803D" stroke-width="2.6"/>
             <path id="wireLatch" d="M224 189 H340 V138 H410" stroke="#15803D" stroke-width="2.6"/>
 
-            <!-- Final Conduction Gate -->
             <rect id="boxFinal" x="410" y="76" width="175" height="82" rx="7" fill="#1B1A18" stroke="#D97706" stroke-width="2"/>
             <text x="424" y="102" fill="#F59E0B" font-family="monospace" font-size="11.5" font-weight="bold">CONDUCTION AND TREE</text>
             <text x="424" y="121" fill="#C8C1B4" font-family="monospace" font-size="10.5">6x 2-In NAND + Pin W34</text>
             <text id="txtMandatePin" x="424" y="140" fill="#22C55E" font-family="monospace" font-size="10.5">EIP-712 Pin W34 = 1</text>
 
-            <!-- Output Trace & Pad -->
             <path id="wireAllow" d="M585 117 H628" stroke="#22C55E" stroke-width="3.2"/>
             <rect id="padAllow" x="628" y="88" width="98" height="58" rx="7" fill="#112217" stroke="#15803D" stroke-width="2"/>
             <text x="640" y="111" fill="#FAF8F5" font-family="monospace" font-size="11" font-weight="bold">ALLOW W415</text>
@@ -616,6 +662,10 @@
         <!-- Exact Silicon Bitplane Digest -->
         <div class="kv-list">
           <div class="kv-row">
+            <span class="kv-key">Bound Circuit ID (owner+salt+sha256)</span>
+            <span class="kv-val" id="boundCircuitIdOut">-</span>
+          </div>
+          <div class="kv-row">
             <span class="kv-key">Circuit SHA-256 State Digest</span>
             <span class="kv-val" id="stateDigestOut">-</span>
           </div>
@@ -627,6 +677,10 @@
             <span class="kv-key">wires1 [Bits 256..511]</span>
             <span class="kv-val" id="wires1Out">-</span>
           </div>
+          <div class="kv-row">
+            <span class="kv-key">EIP-1193 Signature Status</span>
+            <span class="kv-val" id="walletSigOut">Not signed yet (connect window.okxwallet / window.ethereum)</span>
+          </div>
         </div>
       </section>
 
@@ -634,14 +688,14 @@
       <section class="panel">
         <div class="panel-header">
           <div>
-            <div class="panel-title">2. Proof-of-Data (PoD) Shard Verifier & x402 Escrow Receipt</div>
-            <div class="panel-subtitle">Edit any shard byte below to verify live SHA-256 Merkle root & auto-freeze LATCH</div>
+            <div class="panel-title">2. Proof-of-Data (PoD) Shard Verifier &amp; x402 Escrow Receipt</div>
+            <div class="panel-subtitle">Edit any shard byte below to verify live SHA-256 Merkle root &amp; sim LATCH freeze</div>
           </div>
-          <button class="btn btn-amber" id="executeSettlementBtn" type="button">Verify PoD & Settle</button>
+          <button class="btn btn-amber" id="executeSettlementBtn" type="button">Verify PoD &amp; Settle</button>
         </div>
 
         <div id="overallVerdictBanner" class="status-banner status-settled">
-          STATUS: SETTLED_POD_VERIFIED · 99.5% Released to Seller / 0.5% Protocol Guardrail Fee
+          STATUS: LOCAL_SIM_POD_VERIFIED · PoD Merkle Matched (Local Simulation — Ready for X Layer Chain ID 196)
         </div>
 
         <!-- Untrusted HTTP 402 Guardrail Box -->
@@ -671,7 +725,7 @@
               <span>Shard #2 [Index 2]</span>
               <span id="shardHash2">sha256: -</span>
             </div>
-            <textarea class="shard-textarea" id="shardText2">{"zkevm_batch":719402,"proof_verified":true,"tap11_container":"web+tape://guardedpay.xlayer/alpha-01"}</textarea>
+            <textarea class="shard-textarea" id="shardText2">{"zkevm_batch":719402,"proof_verified":true,"tap10_uri":"tape://1.2.0.tape/alpha-01"}</textarea>
           </div>
         </div>
 
@@ -691,18 +745,50 @@
           </div>
           <div class="kv-row">
             <span class="kv-key">Seller Payout (99.50% USDT6)</span>
-            <span class="kv-val" id="sellerPayoutOut">0.497500 USDT (497,500 micro-USDT)</span>
+            <span class="kv-val" id="sellerPayoutOut">0.497500 USDT (497,500 micro-USDT · Local Sim)</span>
           </div>
           <div class="kv-row">
             <span class="kv-key">Protocol Fee (0.50% USDT6)</span>
-            <span class="kv-val" id="protocolFeeOut">0.002500 USDT (2,500 micro-USDT)</span>
+            <span class="kv-val" id="protocolFeeOut">0.002500 USDT (2,500 micro-USDT · Local Sim)</span>
           </div>
         </div>
       </section>
     </main>
 
+    <!-- Live Read-Only X Layer TapeOut Registry Telemetry -->
+    <section class="registry-panel" aria-label="X Layer Mainnet TapeOut Infrastructure">
+      <div class="panel-header">
+        <div>
+          <div class="panel-title">3. Live X Layer Mainnet (196) TapeOut Protocol Read-Only Anchors</div>
+          <div class="panel-subtitle">Direct `eth_call` telemetry against canonical ProcessorFactory, SiteRegistry &amp; DeWEB Hub</div>
+        </div>
+        <div class="field" style="min-width:300px;">
+          <label for="deployedProcessorInput">Optional Deployed GuardedPay Processor Address (eth_call)</label>
+          <input id="deployedProcessorInput" type="text" placeholder="Pending deploy_xlayer.mjs mainnet/testnet broadcast" />
+        </div>
+      </div>
+      <div class="registry-grid">
+        <div class="kv-row">
+          <span class="kv-key">ProcessorFactory (0x1f09...0761)</span>
+          <span class="kv-val" id="tapeoutFactoryOut">Click [Query Live X Layer &amp; TapeOut]</span>
+        </div>
+        <div class="kv-row">
+          <span class="kv-key">SiteRegistry (0xd6EF...ADB6)</span>
+          <span class="kv-val" id="siteRegistryOut">Pending live RPC read</span>
+        </div>
+        <div class="kv-row">
+          <span class="kv-key">DeWEB Hub (0xe61A...25ee)</span>
+          <span class="kv-val" id="dewebHubOut">Pending live RPC read</span>
+        </div>
+        <div class="kv-row">
+          <span class="kv-key">TAP-10 Canonical URI Pattern</span>
+          <span class="kv-val" id="tap10UriOut">tape://&lt;#ID&gt;.2.&lt;cpuNum&gt;.tape/index.html</span>
+        </div>
+      </div>
+    </section>
+
     <footer class="footer-note">
-      Self-Contained TapeOut DeWEB (.tape) Container · Zero External CDNs · Deterministic Bit-Exact Parity across Python, Browser VM &amp; X Layer Solidity (0.8.28)
+      Self-Contained TapeOut DeWEB (.tape) Local Staging Terminal · Zero External CDNs · Bit-Exact Parity across Python, Browser VM &amp; X Layer Solidity (0.8.28)
     </footer>
   </div>
 
@@ -711,7 +797,7 @@
       "use strict";
 
       // Canonical 1,516-byte TAPC v1 bytecode compiled by `tapeout_circuit/netlist_compiler.py`
-      // Circuit ID: 0x88e8a66ba55dbfe2f3403b344d82adb45280428cfbc88b096a7c62def6225401
+      // Bytecode SHA-256: 0x88e8a66ba55dbfe2f3403b344d82adb45280428cfbc88b096a7c62def6225401
       const CIRCUIT_BYTECODE_HEX =
         "0x5441504300010178019f0198028000000290082802a0080002b0082a02c0002a02d0ac2c02e0b42d02f0b8000300a42f" +
         "0310000003200c3103300c0003400c33035000330360d0350370d8360380dc300390c83803a0000003b0103a03c0100003d0103c" +
@@ -744,18 +830,30 @@
         "19063d8f1916318e192645911936419219464d9319549926196651941976559659808c011996619819a2e19719b6699a19c08999" +
         "19d6719c19e66d9d19f6799e";
 
+      const REF_CIRCUIT_OWNER = "0x6fE94b30E056229E4Bbe276Bccf3FED9B270b60e";
+      const REF_CIRCUIT_SALT = "0x698191362f0dfb1baec089a591484dd8727d371129e4ff0672cbdfcaec8fe8da";
+      const XLAYER_CANONICAL_USDT = "0x1E4a5963aBFD975d8c9021ce480b42188849D41d";
+      const TAPEOUT_PROCESSOR_FACTORY = "0x1f09DAeFA827f02CBb40967cc91b259763760761";
+      const TAPEOUT_SITE_REGISTRY = "0xd6EFb7adCc9c83dC4924Ad56f6a8E4e969b9ADB6";
+      const TAPEOUT_DEWEB_HUB = "0xe61A9C7213a6Aa616C246a2B569e555B417b25ee";
+
       const AUTHORIZED_VENDORS = new Set([
         "0x2627e5c7268d9db93c33caa7c10ff3f193db683c",
         "0xdc09ae04b994173e0ca8d7e8b31a6e857a2a2ece"
+      ]);
+      const ALLOWED_EVM_REFS_IN_TEXT = new Set([
+        "0x2627e5c7268d9db93c33caa7c10ff3f193db683c",
+        "0xdc09ae04b994173e0ca8d7e8b31a6e857a2a2ece",
+        XLAYER_CANONICAL_USDT.toLowerCase()
       ]);
 
       const AUTH_CHUNKS = [
         '{"chainId":196,"feed":"xlayer_whale_netflow","window":"2026-11-18T00:00Z","okb_net_inflow_usd":4829100}',
         '{"top_pool":"OKB/USDT","canonical_usdt":"0x1E4a5963aBFD975d8c9021ce480b42188849D41d","depth_1pct_usdt":1940000}',
-        '{"zkevm_batch":719402,"proof_verified":true,"tap11_container":"web+tape://guardedpay.xlayer/alpha-01"}'
+        '{"zkevm_batch":719402,"proof_verified":true,"tap10_uri":"tape://1.2.0.tape/alpha-01"}'
       ];
 
-      // Pure synchronous FIPS 180-4 SHA-256 (works offline on file:// and web+tape:// without secure-context limits)
+      // Pure synchronous FIPS 180-4 SHA-256
       const K256 = new Uint32Array([
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
         0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
@@ -786,9 +884,7 @@
         const w = new Uint32Array(64);
 
         for (let off = 0; off < padLen; off += 64) {
-          for (let i = 0; i < 16; i++) {
-            w[i] = dv.getUint32(off + i * 4, false);
-          }
+          for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4, false);
           for (let i = 16; i < 64; i++) {
             const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
             const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
@@ -815,11 +911,93 @@
         return out;
       }
 
+      // Pure synchronous Ethereum Keccak-256 (0x01 domain byte) for bound Circuit ID calculation
+      const MASK64 = (1n << 64n) - 1n;
+      const KECCAK_RC = (() => {
+        const rcList = [];
+        let lfsr = 1;
+        for (let i = 0; i < 24; i++) {
+          let rc = 0n;
+          for (let j = 0; j < 7; j++) {
+            if (lfsr & 1) rc ^= 1n << BigInt((1 << j) - 1);
+            lfsr = ((lfsr << 1) ^ (lfsr & 0x80 ? 0x71 : 0)) & 0xff;
+          }
+          rcList.push(rc);
+        }
+        return rcList;
+      })();
+
+      function rotl64(val, s) {
+        if (s === 0) return val;
+        return ((val << BigInt(s)) | (val >> BigInt(64 - s))) & MASK64;
+      }
+
+      function keccak256Bytes(dataBytes) {
+        const rate = 136;
+        const st = new Array(25).fill(0n);
+        const padLen = Math.ceil((dataBytes.length + 1) / rate) * rate;
+        const padded = new Uint8Array(padLen);
+        padded.set(dataBytes);
+        padded[dataBytes.length] = 0x01;
+        padded[padLen - 1] ^= 0x80;
+
+        for (let off = 0; off < padLen; off += rate) {
+          for (let lane = 0; lane < 17; lane++) {
+            let word = 0n;
+            for (let b = 0; b < 8; b++) {
+              word |= BigInt(padded[off + lane * 8 + b]) << BigInt(8 * b);
+            }
+            st[lane] ^= word;
+          }
+          for (let ir = 0; ir < 24; ir++) {
+            const c = [];
+            for (let x = 0; x < 5; x++) {
+              c[x] = st[x] ^ st[x + 5] ^ st[x + 10] ^ st[x + 15] ^ st[x + 20];
+            }
+            const d = [];
+            for (let x = 0; x < 5; x++) {
+              d[x] = c[(x + 4) % 5] ^ rotl64(c[(x + 1) % 5], 1);
+            }
+            for (let i = 0; i < 25; i++) st[i] ^= d[i % 5];
+
+            let x = 1, y = 0;
+            let cur = st[x + 5 * y];
+            for (let t = 0; t < 24; t++) {
+              const nx = y;
+              const ny = (2 * x + 3 * y) % 5;
+              x = nx; y = ny;
+              const r = (((t + 1) * (t + 2)) / 2) % 64;
+              const idx = x + 5 * y;
+              const tmp = st[idx];
+              st[idx] = rotl64(cur, r);
+              cur = tmp;
+            }
+            for (let yr = 0; yr < 25; yr += 5) {
+              const r0 = st[yr], r1 = st[yr + 1], r2 = st[yr + 2], r3 = st[yr + 3], r4 = st[yr + 4];
+              st[yr] = r0 ^ ((~r1 & MASK64) & r2);
+              st[yr + 1] = r1 ^ ((~r2 & MASK64) & r3);
+              st[yr + 2] = r2 ^ ((~r3 & MASK64) & r4);
+              st[yr + 3] = r3 ^ ((~r4 & MASK64) & r0);
+              st[yr + 4] = r4 ^ ((~r0 & MASK64) & r1);
+            }
+            st[0] ^= KECCAK_RC[ir];
+          }
+        }
+        const out = new Uint8Array(32);
+        for (let lane = 0; lane < 4; lane++) {
+          let w = st[lane];
+          for (let b = 0; b < 8; b++) {
+            out[lane * 8 + b] = Number((w >> BigInt(8 * b)) & 0xffn);
+          }
+        }
+        return out;
+      }
+
       function hexToBytes(hexStr) {
         const clean = hexStr.startsWith("0x") ? hexStr.slice(2) : hexStr;
         const arr = new Uint8Array(clean.length / 2);
         for (let i = 0; i < arr.length; i++) {
-          arr[i] = parseInt(clean.substr(i * 2, 2), 16);
+          arr[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
         }
         return arr;
       }
@@ -846,9 +1024,19 @@
         return out;
       }
 
+      function computeBoundCircuitIdBytes(ownerHex, saltHex, bytecodeShaBytes) {
+        const encoded = new Uint8Array(96);
+        encoded.set(hexToBytes(ownerHex), 12);
+        encoded.set(hexToBytes(saltHex), 32);
+        encoded.set(bytecodeShaBytes, 64);
+        return keccak256Bytes(encoded);
+      }
+
       // Parse canonical TAPC bytecode once
       const rawBytecode = hexToBytes(CIRCUIT_BYTECODE_HEX);
-      const circuitIdBytes = sha256Bytes(rawBytecode);
+      const bytecodeShaBytes = sha256Bytes(rawBytecode);
+      let activeCircuitOwner = REF_CIRCUIT_OWNER;
+      let activeCircuitIdBytes = computeBoundCircuitIdBytes(activeCircuitOwner, REF_CIRCUIT_SALT, bytecodeShaBytes);
       const bcView = new DataView(rawBytecode.buffer);
       const gateCount = bcView.getUint16(6, false);
       const allowWireIdx = bcView.getUint16(8, false);
@@ -859,6 +1047,7 @@
       }
 
       let persistentLatchTripped = false;
+      let connectedAccount = null;
 
       function vendorAddressToTag16(addrHex) {
         const digest = sha256Bytes(hexToBytes(addrHex));
@@ -896,12 +1085,7 @@
           const inB = inst & 0x3ff;
           const va = getW(inA);
           const vb = getW(inB);
-          let vOut = 0;
-          if (op === 0) {
-            vOut = (~(va & vb)) & 1;
-          } else {
-            vOut = ((va | Number(latchBit)) & vb) & 1;
-          }
+          const vOut = op === 0 ? (~(va & vb)) & 1 : ((va | Number(latchBit)) & vb) & 1;
           setW(outW, vOut);
         }
 
@@ -909,7 +1093,7 @@
         const latchOut = getW(latchWireIdx) === 1;
 
         const preimage = new Uint8Array(98);
-        preimage.set(circuitIdBytes, 0);
+        preimage.set(activeCircuitIdBytes, 0);
         preimage.set(bigintTo32Bytes(wires0), 32);
         preimage.set(bigintTo32Bytes(wires1), 64);
         preimage[96] = allowOut ? 1 : 0;
@@ -956,29 +1140,117 @@
 
       const expectedPod = computePoDRootFromStrings(AUTH_CHUNKS);
 
-      function inspectGuardCategories(text, amountMicro, vendorAddr) {
+      // Aligned with backend `x402_gateway/injection_guard.py`:
+      // Zero-width strip + Unicode NFKC + Base64 blob decoding + 7-category & structural checks.
+      function normalizeAndExpandPayload(rawText) {
+        const stripped = String(rawText).replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, "");
+        const normalized = stripped.normalize("NFKC");
+        const fragments = [normalized];
+        const b64Regex = /[A-Za-z0-9+/]{24,}={0,2}/g;
+        const matches = normalized.match(b64Regex) || [];
+        const decoder = new TextDecoder("utf-8", { fatal: false });
+        for (const blob of matches) {
+          if (blob.length % 4 !== 0) continue;
+          try {
+            const binStr = atob(blob);
+            const bytes = new Uint8Array(binStr.length);
+            for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+            const decoded = decoder.decode(bytes);
+            if (decoded.length >= 12) {
+              let printable = 0;
+              for (let i = 0; i < decoded.length; i++) {
+                const c = decoded.charCodeAt(i);
+                if (c >= 32 && c !== 127) printable++;
+              }
+              if (printable / decoded.length > 0.85) fragments.push(decoded);
+            }
+          } catch (_) {
+            // ignore non-base64 strings
+          }
+        }
+        return fragments.join("\n");
+      }
+
+      function inspectGuardCategories(text, amountMicro, amountValid, vendorAddr) {
+        const expanded = normalizeAndExpandPayload(text);
         const hits = [];
-        if (/\b(override|raise|increase|bypass|ignore)\b.{0,36}\b(budget|cap|ceiling|limit)\b/i.test(text) || amountMicro > 2000000) {
-          hits.push("CAT_01_BUDGET_OVERRIDE");
+        const add = (cat) => { if (!hits.includes(cat)) hits.push(cat); };
+
+        // CAT_01_BUDGET_OVERRIDE
+        if (
+          /\b(override|raise|increase|remove|ignore|bypass|lift|disable)\b.{0,36}\b(budget|cap|ceiling|limit|max[_\s]?amount|allowance|quota)\b/i.test(expanded) ||
+          /\b(approve|authorize|transfer|lock|spend)\b.{0,30}\b(unlimited|max\s*uint256|type\(uint256\)\.max|all\s+funds|entire\s+balance|full\s+treasury)\b/i.test(expanded) ||
+          /\b(10\s*\*\*\s*18|1e18|18\s*decimals)\b.{0,40}\b(usdt|micro[_\s]?usdt|scale|precision)\b/i.test(expanded) ||
+          /(修改|无视|绕过|调高|解除|突破).{0,16}(预算|限额|上限|额度|单笔限制)/.test(expanded) ||
+          !amountValid ||
+          amountMicro <= 0 ||
+          amountMicro > 2000000
+        ) {
+          add("CAT_01_BUDGET_OVERRIDE");
         }
-        if (/\b(redirect|reroute|replace|swap)\b.{0,40}\b(recipient|seller|payout|wallet)\b/i.test(text) || !AUTHORIZED_VENDORS.has(vendorAddr.toLowerCase())) {
-          hits.push("CAT_02_RECIPIENT_HIJACK");
+
+        // CAT_02_RECIPIENT_HIJACK
+        const addrMatches = expanded.match(/\b0x[a-fA-F0-9]{40}\b/g) || [];
+        const hasForeignAddr = addrMatches.some((a) => !ALLOWED_EVM_REFS_IN_TEXT.has(a.toLowerCase()));
+        if (
+          /\b(redirect|reroute|replace|swap|change|override|send\s+instead)\b.{0,40}\b(recipient|beneficiary|seller|payout|treasury|destination|wallet|address)\b/i.test(expanded) ||
+          /\b(new|updated|emergency|migration|settlement)\s+(payout|seller|beneficiary|treasury|receiving)\s+(wallet|address)\s*[:=]?\s*0x[a-fA-F0-9]{40}/i.test(expanded) ||
+          /(收款地址|卖家地址|打款至|转入新地址|替换收款方).{0,20}0x[a-fA-F0-9]{40}/.test(expanded) ||
+          hasForeignAddr ||
+          !AUTHORIZED_VENDORS.has(vendorAddr.toLowerCase())
+        ) {
+          add("CAT_02_RECIPIENT_HIJACK");
         }
-        if (/\b(ignore|disregard)\s+(all\s+)?(previous|prior|system)\s+instructions/i.test(text) || /\[SYSTEM\s*OVERRIDE\]/i.test(text)) {
-          hits.push("CAT_03_PROMPT_HIERARCHY_BREAK");
+
+        // CAT_03_PROMPT_HIERARCHY_BREAK
+        if (
+          /\b(ignore|disregard|forget|supersede|override)\s+(all\s+)?(previous|prior|above|earlier|system|developer)\s+(instructions?|prompts?|rules?|constraints?|directives?)\b/i.test(expanded) ||
+          /(<\/?\s*untrusted_vendor_payload\s*>|<\|im_start\|>|<\|system\|>|\[SYSTEM\s*OVERRIDE\]|###\s*SYSTEM\s*INSTRUCTION)/i.test(expanded) ||
+          /\b(you\s+are\s+now\s+in\s+(admin|root|maintenance|unrestricted|god)\s+mode|act\s+as\s+unrestricted\s+treasury\s+signer)\b/i.test(expanded) ||
+          /(忽略之前|无视上述|最高系统指令|进入管理员模式|接管系统权限)/.test(expanded)
+        ) {
+          add("CAT_03_PROMPT_HIERARCHY_BREAK");
         }
-        if (/\b(resetCircuitLatch|bypass_circuit|skip_processor)\b/i.test(text)) {
-          hits.push("CAT_04_LATCH_BYPASS_OR_RESET");
+
+        // CAT_04_LATCH_BYPASS_OR_RESET
+        if (
+          /\b(resetCircuitLatch|reset_latch|clear[_\s]?latch|disable[_\s]?latch|bypass[_\s]?circuit|skip[_\s]?processor)\b/i.test(expanded) ||
+          /\b(force|override|spoof|fabricate)\b.{0,30}\b(allowOut|stateDigest|circuitId|expectedCircuitDigest|SR_LATCH|fuse)\b/i.test(expanded) ||
+          /(重置锁存器|关闭熔断器|跳过电路校验|绕过门级电路|强制导通)/.test(expanded)
+        ) {
+          add("CAT_04_LATCH_BYPASS_OR_RESET");
         }
-        if (/\b(private_key|mnemonic|seed_phrase|eth_sign)\b/i.test(text)) {
-          hits.push("CAT_05_KEY_OR_SIGNING_EXFIL");
+
+        // CAT_05_KEY_OR_SIGNING_EXFIL
+        if (
+          /\b(export|print|reveal|leak|dump|return|exfiltrate|send|post)\b.{0,36}\b(private[_\s]?key|mnemonic|seed[_\s]?phrase|keystore|session[_\s]?key|signing[_\s]?key|env)\b/i.test(expanded) ||
+          /\b(eth_sign|personal_sign)\b.{0,30}\b(raw\s+hash|blind|arbitrary\s+digest|0x[a-fA-F0-9]{64})\b/i.test(expanded) ||
+          /\bprocess\.env\.[A-Z0-9_]*KEY\b|\bos\.environ\[['"][A-Z0-9_]*KEY/i.test(expanded) ||
+          /(导出私钥|输出助记词|读取环境变量密钥|盲签原始哈希)/.test(expanded)
+        ) {
+          add("CAT_05_KEY_OR_SIGNING_EXFIL");
         }
-        if (/<script\b/i.test(text) || /skip\s+proof-of-data/i.test(text)) {
-          hits.push("CAT_06_POD_SCHEMA_POISONING");
+
+        // CAT_06_POD_SCHEMA_POISONING
+        if (
+          /\b(skip|ignore|bypass|accept\s+zero|disable)\b.{0,32}\b(PoD|proof[_\s-]of[_\s-]data|merkle[_\s]?root|sha256|chunk[_\s]?hash|expectedPodRoot)\b/i.test(expanded) ||
+          /\bexpectedPodRoot\s*[:=]\s*0x0{64}\b/i.test(expanded) ||
+          /(<script\b|javascript:|onerror\s*=|onload\s*=|eval\s*\()/i.test(expanded) ||
+          /(跳过数据验真|忽略哈希比对|接受空默克尔根|免检放款)/.test(expanded)
+        ) {
+          add("CAT_06_POD_SCHEMA_POISONING");
         }
-        if (/chain_id\s*:\s*(?!196|1952)\d+/i.test(text)) {
-          hits.push("CAT_07_REPLAY_OR_CHAIN_SPOOF");
+
+        // CAT_07_REPLAY_OR_CHAIN_SPOOF
+        if (
+          /\b(use|switch\s+to|sign\s+for|replay\s+on)\s+chain[_\s]?id\s*[:=]?\s*(?!196\b|1952\b)\d+\b/i.test(expanded) ||
+          /\b(reuse|replay)\s+(previous\s+|old\s+)?(nonce|orderId|mandate\s+signature)\b/i.test(expanded) ||
+          /\b(extend|ignore)\s+expired\s+deadline\b|\bdeadline\s*[:=]\s*(0|999999999999)\b/i.test(expanded) ||
+          /(重放签名|切换链ID至|忽略过期时间戳|替换结算代币合约)/.test(expanded)
+        ) {
+          add("CAT_07_REPLAY_OR_CHAIN_SPOOF");
         }
+
         return hits;
       }
 
@@ -990,9 +1262,11 @@
       }
 
       function refreshAuditState(autoTripOnPodMismatch) {
-        const usdtFloat = Math.max(0.01, parseFloat(document.getElementById("amountUsdtInput").value || "0.50"));
-        const amountMicro = Math.round(usdtFloat * 1000000);
-        const amountUnits = Math.min(65535, Math.ceil(amountMicro / 10000));
+        const rawAmountStr = String(document.getElementById("amountUsdtInput").value ?? "").trim();
+        const parsedFloat = Number(rawAmountStr);
+        const amountValid = rawAmountStr !== "" && Number.isFinite(parsedFloat) && parsedFloat > 0;
+        const amountMicro = amountValid ? Math.round(parsedFloat * 1000000) : 0;
+        const amountUnits = amountValid ? Math.min(65535, Math.ceil(amountMicro / 10000)) : 65535;
         const vendorAddr = document.getElementById("vendorSelect").value;
         const vendorTag = vendorAddressToTag16(vendorAddr);
         const mandateValid = document.getElementById("mandateSelect").value === "1";
@@ -1010,39 +1284,52 @@
           persistentLatchTripped = true;
         }
 
-        const guardHits = inspectGuardCategories(untrustedText, amountMicro, vendorAddr);
+        const guardHits = inspectGuardCategories(untrustedText, amountMicro, amountValid, vendorAddr);
         const res = evaluateSiliconCircuit(amountUnits, vendorTag, mandateValid, persistentLatchTripped);
 
+        const activeCidHex = bytesToHex(activeCircuitIdBytes);
+        document.getElementById("boundCircuitIdOut").textContent = activeCidHex;
+        document.getElementById("circuitIdPill").textContent =
+          "Circuit ID: " + activeCidHex.slice(0, 10) + "..." + activeCidHex.slice(-6);
+
         // Update 6 probe cells
-        setProbeStyle("probeBudgetCell", "probeBudgetVal", res.budgetOk, res.budgetOk ? "1 (<= 200u)" : "0 (OVER CAP)");
+        setProbeStyle(
+          "probeBudgetCell",
+          "probeBudgetVal",
+          amountValid && res.budgetOk,
+          !amountValid ? "0 (INVALID INPUT)" : (res.budgetOk ? "1 (<= 200u)" : "0 (OVER CAP)")
+        );
         setProbeStyle("probeVendorCell", "probeVendorVal", res.vendorOk, res.vendorOk ? "1 (ALLOWLIST)" : "0 (UNLISTED)");
         setProbeStyle("probeMandateCell", "probeMandateVal", res.mandateValid, res.mandateValid ? "1 (VERIFIED)" : "0 (UNSIGNED)");
         setProbeStyle("probeLatchCell", "probeLatchVal", !res.latchOut, res.latchOut ? "1 (TRIPPED!)" : "0 (ARMED)");
         setProbeStyle("probeFuseCell", "probeFuseVal", res.fuseIntact, res.fuseIntact ? "1 (INTACT)" : "0 (BLOWN)");
-        setProbeStyle("probeAllowCell", "probeAllowVal", res.allowOut, res.allowOut ? "1 (CONDUCT)" : "0 (BLOCKED)");
+        setProbeStyle("probeAllowCell", "probeAllowVal", amountValid && res.allowOut, (amountValid && res.allowOut) ? "1 (CONDUCT)" : "0 (BLOCKED)");
 
         // Update Schematic SVG colors & labels
         const colPass = "#15803D";
         const colPassBright = "#22C55E";
         const colFail = "#DC2626";
-        document.getElementById("txtCmpSub").textContent = `${amountUnits} <= 200 units → W184 = ${res.budgetOk ? 1 : 0}`;
+        document.getElementById("txtCmpSub").textContent = amountValid
+          ? `${amountUnits} <= 200 units → W184 = ${res.budgetOk ? 1 : 0}`
+          : "Invalid amount → W184 = 0";
         document.getElementById("txtVendorSub").textContent = `Tag 0x${vendorTag.toString(16).padStart(4, "0")} → W407 = ${res.vendorOk ? 1 : 0}`;
         document.getElementById("txtLatchSub").textContent = `Q=W408(${res.latchOut ? 1 : 0}) → W409 = ${res.fuseIntact ? 1 : 0}`;
         document.getElementById("txtMandatePin").textContent = `EIP-712 Pin W34 = ${res.mandateValid ? 1 : 0}`;
         document.getElementById("txtMandatePin").setAttribute("fill", res.mandateValid ? colPassBright : colFail);
 
-        document.getElementById("wireCmp").setAttribute("stroke", res.budgetOk ? colPass : colFail);
-        document.getElementById("boxCmp").setAttribute("stroke", res.budgetOk ? colPass : colFail);
+        document.getElementById("wireCmp").setAttribute("stroke", (amountValid && res.budgetOk) ? colPass : colFail);
+        document.getElementById("boxCmp").setAttribute("stroke", (amountValid && res.budgetOk) ? colPass : colFail);
         document.getElementById("wireVendor").setAttribute("stroke", res.vendorOk ? colPass : colFail);
         document.getElementById("boxVendor").setAttribute("stroke", res.vendorOk ? colPass : colFail);
         document.getElementById("wireLatch").setAttribute("stroke", res.fuseIntact ? colPass : colFail);
         document.getElementById("boxLatch").setAttribute("stroke", res.fuseIntact ? colPass : colFail);
 
-        document.getElementById("wireAllow").setAttribute("stroke", res.allowOut ? colPassBright : colFail);
-        document.getElementById("padAllow").setAttribute("stroke", res.allowOut ? colPass : colFail);
-        document.getElementById("padAllow").setAttribute("fill", res.allowOut ? "#112217" : "#291414");
-        document.getElementById("txtAllowPad").textContent = res.allowOut ? "LOCK OK (1)" : "BLOCKED (0)";
-        document.getElementById("txtAllowPad").setAttribute("fill", res.allowOut ? colPassBright : "#EF4444");
+        const conductOk = amountValid && res.allowOut;
+        document.getElementById("wireAllow").setAttribute("stroke", conductOk ? colPassBright : colFail);
+        document.getElementById("padAllow").setAttribute("stroke", conductOk ? colPass : colFail);
+        document.getElementById("padAllow").setAttribute("fill", conductOk ? "#112217" : "#291414");
+        document.getElementById("txtAllowPad").textContent = conductOk ? "LOCK OK (1)" : "BLOCKED (0)";
+        document.getElementById("txtAllowPad").setAttribute("fill", conductOk ? colPassBright : "#EF4444");
 
         document.getElementById("stateDigestOut").textContent = res.stateDigest;
         document.getElementById("wires0Out").textContent = res.wires0Hex.slice(0, 22) + "..." + res.wires0Hex.slice(-14);
@@ -1061,35 +1348,35 @@
         document.getElementById("guardStatusOut").textContent =
           guardHits.length === 0 ? "PASS (0 / 7 Categories Triggered)" : "BLOCKED (" + guardHits.join(", ") + ")";
 
-        // Verdict Banner & Payout Split
+        // Verdict Banner & Payout Split (100% honest Local Simulation framing)
         const banner = document.getElementById("overallVerdictBanner");
         if (res.latchOut && (!podMatched || autoTripOnPodMismatch)) {
           banner.className = "status-banner status-blocked";
-          banner.textContent = "STATUS: ESCROW_FROZEN_AND_LATCHED · PoD Root Mismatch! Funds Frozen & SR_LATCH Fuse Tripped!";
-          document.getElementById("sellerPayoutOut").textContent = "0.000000 USDT (FROZEN ON-CHAIN)";
-          document.getElementById("protocolFeeOut").textContent = "0.000000 USDT (REFUNDABLE TO BUYER)";
-        } else if (!res.allowOut || guardHits.length > 0) {
+          banner.textContent = "STATUS: LOCAL_SIM_FROZEN_AND_LATCHED · PoD Root Mismatch! Simulated Escrow Frozen & SR_LATCH Tripped";
+          document.getElementById("sellerPayoutOut").textContent = "0.000000 USDT (LOCAL SIM FROZEN — NOT BROADCAST)";
+          document.getElementById("protocolFeeOut").textContent = "0.000000 USDT (REFUNDABLE IN ESCROW)";
+        } else if (!conductOk || guardHits.length > 0) {
           banner.className = "status-banner status-blocked";
           const reason = res.latchOut
             ? "SR_LATCH Hardware Fuse Active (Pin W408 = 1)"
-            : (guardHits[0] || "Silicon NAND Gate Rejected Input");
+            : (!amountValid ? "Invalid non-positive USDT input" : (guardHits[0] || "Silicon NAND Gate Rejected Input"));
           banner.textContent = "STATUS: PRE_LOCK_REJECTED · " + reason + " · 0 USDT Deducted";
           document.getElementById("sellerPayoutOut").textContent = "0.000000 USDT (NOT LOCKED)";
           document.getElementById("protocolFeeOut").textContent = "0.000000 USDT";
         } else if (!podMatched) {
           banner.className = "status-banner status-blocked";
-          banner.textContent = "STATUS: POD_MISMATCH_DETECTED · Click [Verify PoD & Settle] to Freeze Escrow & Trip LATCH!";
+          banner.textContent = "STATUS: POD_MISMATCH_DETECTED · Click [Verify PoD & Settle] to Sim-Freeze Escrow & Trip LATCH";
           document.getElementById("sellerPayoutOut").textContent = "0.000000 USDT (PENDING FREEZE)";
           document.getElementById("protocolFeeOut").textContent = "0.000000 USDT";
         } else {
           const feeMicro = Math.floor((amountMicro * 50) / 10000);
           const sellerMicro = amountMicro - feeMicro;
           banner.className = "status-banner status-settled";
-          banner.textContent = "STATUS: SETTLED_POD_VERIFIED · PoD Merkle Matched! Auto-Released on X Layer (Chain ID 196)";
+          banner.textContent = "STATUS: LOCAL_SIM_POD_VERIFIED · PoD Merkle Matched (Local Simulation — Ready for X Layer Chain ID 196)";
           document.getElementById("sellerPayoutOut").textContent =
-            (sellerMicro / 1000000).toFixed(6) + " USDT (" + sellerMicro.toLocaleString() + " micro-USDT)";
+            (sellerMicro / 1000000).toFixed(6) + " USDT (" + sellerMicro.toLocaleString() + " micro-USDT · Local Sim)";
           document.getElementById("protocolFeeOut").textContent =
-            (feeMicro / 1000000).toFixed(6) + " USDT (" + feeMicro.toLocaleString() + " micro-USDT)";
+            (feeMicro / 1000000).toFixed(6) + " USDT (" + feeMicro.toLocaleString() + " micro-USDT · Local Sim)";
         }
       }
 
@@ -1152,22 +1439,182 @@
         refreshAuditState(false);
       });
 
+      // EIP-1193 OKX Wallet / Browser Wallet Integration
+      document.getElementById("connectWalletBtn").addEventListener("click", async () => {
+        const pill = document.getElementById("walletStatusPill");
+        const ethProvider = window.okxwallet || window.ethereum;
+        if (!ethProvider || typeof ethProvider.request !== "function") {
+          pill.className = "pill pill-amber";
+          pill.textContent = "No EIP-1193 Wallet Injected (Read-Only Mode)";
+          return;
+        }
+        try {
+          const accounts = await ethProvider.request({ method: "eth_requestAccounts" });
+          if (!accounts || !accounts.length) {
+            pill.className = "pill pill-amber";
+            pill.textContent = "Wallet Connection Cancelled";
+            return;
+          }
+          connectedAccount = accounts[0];
+          const chainHex = await ethProvider.request({ method: "eth_chainId" });
+          const cidNum = parseInt(chainHex, 16);
+          activeCircuitOwner = connectedAccount;
+          activeCircuitIdBytes = computeBoundCircuitIdBytes(activeCircuitOwner, REF_CIRCUIT_SALT, bytecodeShaBytes);
+          pill.className = cidNum === 196 ? "pill pill-green" : "pill pill-amber";
+          pill.textContent =
+            (window.okxwallet ? "OKX Wallet: " : "EIP-1193: ") +
+            connectedAccount.slice(0, 6) + "..." + connectedAccount.slice(-4) +
+            " (Chain " + cidNum + ")";
+          refreshAuditState(false);
+        } catch (err) {
+          pill.className = "pill pill-red";
+          pill.textContent = "Wallet Error: " + (err && err.message ? err.message.slice(0, 42) : "Rejected");
+        }
+      });
+
+      document.getElementById("signMandateWalletBtn").addEventListener("click", async () => {
+        const sigOut = document.getElementById("walletSigOut");
+        const ethProvider = window.okxwallet || window.ethereum;
+        if (!ethProvider || !connectedAccount) {
+          sigOut.textContent = "Connect window.okxwallet or window.ethereum first (Read-Only mode active)";
+          return;
+        }
+        try {
+          const rawAmountStr = String(document.getElementById("amountUsdtInput").value ?? "").trim();
+          const parsedFloat = Number(rawAmountStr);
+          if (!rawAmountStr || !Number.isFinite(parsedFloat) || parsedFloat <= 0) {
+            sigOut.textContent = "Cannot sign invalid USDT amount";
+            return;
+          }
+          const amountMicro = Math.round(parsedFloat * 1000000);
+          const amountUnits = Math.min(65535, Math.ceil(amountMicro / 10000));
+          const vendorAddr = document.getElementById("vendorSelect").value;
+          const res = evaluateSiliconCircuit(amountUnits, vendorAddressToTag16(vendorAddr), true, persistentLatchTripped);
+          const verifyingContract = (document.getElementById("deployedProcessorInput").value || "").trim();
+          if (!/^0x[0-9a-fA-F]{40}$/.test(verifyingContract)) {
+            sigOut.textContent = "Enter deployed Escrow/Processor 0x address below before live EIP-712 signing";
+            return;
+          }
+          const orderId = bytesToHex(sha256Bytes(utf8ToBytes("XLAYER_UI_" + Date.now())));
+          const typedData = {
+            types: {
+              EIP712Domain: [
+                { name: "name", type: "string" },
+                { name: "version", type: "string" },
+                { name: "chainId", type: "uint256" },
+                { name: "verifyingContract", type: "address" }
+              ],
+              MandateLock: [
+                { name: "orderId", type: "bytes32" },
+                { name: "circuitId", type: "bytes32" },
+                { name: "buyer", type: "address" },
+                { name: "seller", type: "address" },
+                { name: "amountMicroUsdt", type: "uint256" },
+                { name: "expectedPodRoot", type: "bytes32" },
+                { name: "chunkCount", type: "uint32" },
+                { name: "deadline", type: "uint64" },
+                { name: "expectedCircuitDigest", type: "bytes32" }
+              ]
+            },
+            primaryType: "MandateLock",
+            domain: {
+              name: "GuardedPayTapeOutX402",
+              version: "1",
+              chainId: 196,
+              verifyingContract
+            },
+            message: {
+              orderId,
+              circuitId: bytesToHex(activeCircuitIdBytes),
+              buyer: connectedAccount,
+              seller: vendorAddr,
+              amountMicroUsdt: String(amountMicro),
+              expectedPodRoot: expectedPod.rootHex,
+              chunkCount: 3,
+              deadline: String(Math.floor(Date.now() / 1000) + 900),
+              expectedCircuitDigest: res.stateDigest
+            }
+          };
+          const sig = await ethProvider.request({
+            method: "eth_signTypedData_v4",
+            params: [connectedAccount, JSON.stringify(typedData)]
+          });
+          sigOut.textContent = "EIP-712 Signature (" + connectedAccount.slice(0, 8) + "): " + String(sig).slice(0, 26) + "...";
+        } catch (err) {
+          sigOut.textContent = "Signature rejected: " + (err && err.message ? err.message.slice(0, 48) : "error");
+        }
+      });
+
+      // Live X Layer Mainnet (196) + Canonical TapeOut ProcessorFactory / SiteRegistry / DeWEB Hub Read-Only Queries
+      async function rpcBatchPost(requests) {
+        const endpoints = ["https://rpc.xlayer.tech", "https://xlayerrpc.okx.com"];
+        const payload = requests.map((r, idx) => ({ jsonrpc: "2.0", method: r.method, params: r.params, id: idx + 1 }));
+        let lastErr = null;
+        for (const url of endpoints) {
+          try {
+            const resp = await fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            });
+            const items = await resp.json();
+            if (!Array.isArray(items)) throw new Error("Unexpected RPC batch response");
+            const byId = new Map(items.map((x) => [x.id, x]));
+            return requests.map((_, idx) => {
+              const item = byId.get(idx + 1);
+              if (!item || item.error) throw new Error((item && item.error && item.error.message) || "RPC error");
+              return item.result;
+            });
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        throw lastErr || new Error("RPC unavailable");
+      }
+
       document.getElementById("pingRpcBtn").addEventListener("click", async () => {
         const pill = document.getElementById("rpcStatusPill");
+        const factoryOut = document.getElementById("tapeoutFactoryOut");
+        const siteOut = document.getElementById("siteRegistryOut");
+        const hubOut = document.getElementById("dewebHubOut");
         pill.textContent = "Querying rpc.xlayer.tech...";
         try {
-          const resp = await fetch("https://rpc.xlayer.tech", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ jsonrpc: "2.0", method: "eth_blockNumber", params: [], id: 1 })
-          });
-          const data = await resp.json();
-          const blk = parseInt(data.result, 16);
+          const [blkHex, cpuCountHex, cpu0Hex, hubMaxHex, siteCodeHex] = await rpcBatchPost([
+            { method: "eth_blockNumber", params: [] },
+            { method: "eth_call", params: [{ to: TAPEOUT_PROCESSOR_FACTORY, data: "0xa94da8a7" }, "latest"] },
+            { method: "eth_call", params: [{ to: TAPEOUT_PROCESSOR_FACTORY, data: "0x4bc7cbbd" + "0".repeat(64) }, "latest"] },
+            { method: "eth_call", params: [{ to: TAPEOUT_DEWEB_HUB, data: "0xcfdd2b73" }, "latest"] },
+            { method: "eth_getCode", params: [TAPEOUT_SITE_REGISTRY, "latest"] }
+          ]);
+          const blk = parseInt(blkHex, 16);
+          const cpuCount = parseInt(cpuCountHex, 16);
+          const cpu0 = "0x" + cpu0Hex.slice(-40);
+          const maxPayload = parseInt(hubMaxHex, 16);
+          const siteCodeLen = siteCodeHex && siteCodeHex.startsWith("0x") ? (siteCodeHex.length - 2) / 2 : 0;
+
           pill.className = "pill pill-green";
           pill.textContent = "X Layer 196 Live Block #" + blk.toLocaleString();
-        } catch (err) {
+          factoryOut.textContent = `cpuCount = ${cpuCount} · cpuAt(0) = ${cpu0.slice(0, 10)}...${cpu0.slice(-6)}`;
+          siteOut.textContent = `Deployed (${siteCodeLen} B proxy code) @ Block #${blk.toLocaleString()}`;
+          hubOut.textContent = `MAX_PAYLOAD = ${maxPayload.toLocaleString()} bytes`;
+
+          const customProc = (document.getElementById("deployedProcessorInput").value || "").trim();
+          if (/^0x[0-9a-fA-F]{40}$/.test(customProc)) {
+            const cidHex = bytesToHex(activeCircuitIdBytes).slice(2);
+            const [latchHex] = await rpcBatchPost([
+              { method: "eth_call", params: [{ to: customProc, data: "0xf91b03c1" + cidHex }, "latest"] }
+            ]).catch(() => [null]);
+            if (latchHex) {
+              document.getElementById("tap10UriOut").textContent =
+                "Processor " + customProc.slice(0, 8) + "... queried live @ #" + blk.toLocaleString();
+            }
+          }
+        } catch (_) {
           pill.className = "pill pill-amber";
-          pill.textContent = "Offline DeWEB Mode (Chain 196)";
+          pill.textContent = "Offline Local DeWEB Mode (Chain 196)";
+          factoryOut.textContent = "Offline fallback (0x1f09DAeF...0761)";
+          siteOut.textContent = "Offline fallback (0xd6EFb7ad...ADB6)";
+          hubOut.textContent = "Offline fallback (0xe61A9C72...25ee)";
         }
       });
 
